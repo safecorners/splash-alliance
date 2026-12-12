@@ -172,44 +172,81 @@
     "merc_rex_se": {
       "kind": "merc",
       "mercId": "merc_rex",
-      "direction": "SE"
+      "direction": "SE",
+      "keyTolerance": 72,
+      "purgeKeyHue": true,
+      "despillThreshold": 54
     },
     "merc_rex_ne": {
       "kind": "merc",
       "mercId": "merc_rex",
-      "direction": "NE"
+      "direction": "NE",
+      "footBandRatio": 0.3,
+      "keyTolerance": 72,
+      "purgeKeyHue": true,
+      "despillThreshold": 54
     },
     "merc_vix_se": {
       "kind": "merc",
       "mercId": "merc_vix",
-      "direction": "SE"
+      "direction": "SE",
+      "keyTolerance": 72,
+      "purgeKeyHue": true,
+      "despillThreshold": 54
     },
     "merc_vix_ne": {
       "kind": "merc",
       "mercId": "merc_vix",
-      "direction": "NE"
+      "direction": "NE",
+      "footBandRatio": 0.3,
+      "keyTolerance": 72,
+      "purgeKeyHue": true,
+      "despillThreshold": 54
     },
     "merc_kai_se": {
       "kind": "merc",
       "mercId": "merc_kai",
-      "direction": "SE"
+      "direction": "SE",
+      "keyTolerance": 60,
+      "actionColumns": {
+        "crouch": [
+          1,
+          2
+        ]
+      }
     },
     "merc_kai_ne": {
       "kind": "merc",
       "mercId": "merc_kai",
-      "direction": "NE"
+      "direction": "NE",
+      "footBandRatio": 0.3,
+      "keyTolerance": 60,
+      "actionColumns": {
+        "crouch": [
+          1,
+          2
+        ]
+      }
     },
     "merc_bruno_se": {
       "kind": "merc",
       "mercId": "merc_bruno",
       "direction": "SE",
-      "targetHeight": 52
+      "targetHeight": 52,
+      "footBandRatio": 0.24,
+      "keyTolerance": 72,
+      "purgeKeyHue": true,
+      "despillThreshold": 54
     },
     "merc_bruno_ne": {
       "kind": "merc",
       "mercId": "merc_bruno",
       "direction": "NE",
-      "targetHeight": 52
+      "targetHeight": 52,
+      "footBandRatio": 0.3,
+      "keyTolerance": 72,
+      "purgeKeyHue": true,
+      "despillThreshold": 54
     },
     "portrait_rex": {
       "kind": "portrait",
@@ -231,7 +268,8 @@
       "kind": "tile"
     },
     "tile_deck": {
-      "kind": "tile"
+      "kind": "tile",
+      "tileEdgeErodePx": 1
     },
     "tile_water": {
       "kind": "tile",
@@ -255,11 +293,17 @@
     },
     "prop_umbrella": {
       "kind": "propTall",
-      "cover": "full"
+      "cover": "full",
+      "keyTolerance": 72,
+      "purgeKeyHue": true,
+      "despillThreshold": 54
     },
     "prop_lifeguard": {
       "kind": "propTall",
-      "cover": "full"
+      "cover": "full",
+      "keyTolerance": 72,
+      "purgeKeyHue": true,
+      "despillThreshold": 54
     },
     "fx_splash": {
       "kind": "fx"
