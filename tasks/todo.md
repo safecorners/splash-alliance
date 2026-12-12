@@ -68,14 +68,14 @@
 **설명:** `sharp`와 원시 RGBA 버퍼 연산으로 `assets/raw/nb3/` 및 `assets/raw/gpt-image/` 원본 PNG를 수동 도트 편집 없이 정규화하는 `scripts/process-assets.mjs`를 구현한다. 스마트 알파/경계 플러드필 배경 제거 및 마젠타 프린지 제거, 그리드 슬라이싱(5×4 통합 시트 및 동작별 스트립 지원), 최근접 이웃 축소, 발 앵커(`anchorY`) 정렬, 2:1 마름모 타일 마스킹, `reports/asset-audit.json` 지표 출력, `assets/selection.json` 기반 활성 팩 조립을 포함한다.
 
 **수락 기준:**
-- [ ] 경계 시드 BFS 플러드필이 크로마키(`#FF00FF` 또는 모서리 샘플 색) 배경을 깔끔히 제거하면서 내부 불투명 픽셀과 기존 알파 PNG를 보존한다.
-- [ ] 발 앵커 정규화가 모든 캐릭터·프롭 프레임의 최하단 불투명 픽셀을 `anchorY`에, 가로 중심을 `anchorX`에 정렬하고 바닥 타일은 정확한 2:1 마름모(`64×32`)로 마스킹한다.
-- [ ] `npm run assets:process`가 `public/assets/active/`, `public/assets/candidates/{nb3,gpt-image}/`, `public/assets/manifest.json`, `reports/asset-audit.json`을 생성한다(원본 미투입 슬롯은 플레이스홀더로 안전 폴백).
+- [x] 경계 시드 BFS 플러드필이 크로마키(`#FF00FF` 또는 모서리 샘플 색) 배경을 깔끔히 제거하면서 내부 불투명 픽셀과 기존 알파 PNG를 보존한다.
+- [x] 발 앵커 정규화가 모든 캐릭터·프롭 프레임의 최하단 불투명 픽셀을 `anchorY`에, 가로 중심을 `anchorX`에 정렬하고 바닥 타일은 정확한 2:1 마름모(`64×32`)로 마스킹한다.
+- [x] `npm run assets:process`가 `public/assets/active/`, `public/assets/candidates/{nb3,gpt-image}/`, `public/assets/manifest.json`, `reports/asset-audit.json`을 생성한다(원본 미투입 슬롯은 플레이스홀더로 안전 폴백).
 
 **검증:**
-- [ ] 테스트 통과: `npm test -- tests/pipeline.test.ts`
-- [ ] 빌드 성공: `npm run assets:process && npm run typecheck`
-- [ ] 수동 확인: `reports/asset-audit.json`에 프레임 수, 높이 편차, 알파 커버리지, 타일 이음새 지표가 기록되는지 확인.
+- [x] 테스트 통과: `npm test -- tests/pipeline.test.ts`
+- [x] 빌드 성공: `npm run assets:process && npm run typecheck`
+- [x] 수동 확인: `reports/asset-audit.json`에 프레임 수, 높이 편차, 알파 커버리지, 타일 이음새 지표가 기록되는지 확인.
 
 **의존성:** 태스크 2
 
@@ -90,9 +90,9 @@
 ---
 
 ## 체크포인트 1: 태스크 1–3 완료 후 (기반 및 파이프라인)
-- [ ] `npm run assets:placeholders && npm run assets:process` 정상 종료
-- [ ] `npm test`, `npm run typecheck`, `npm run lint` 전체 통과 및 코드 주석 0건 확인
-- [ ] 게임과 뷰어가 공유할 활성 매니페스트 및 플레이스홀더 PNG 준비 완료
+- [x] `npm run assets:placeholders && npm run assets:process` 정상 종료
+- [x] `npm test`, `npm run typecheck`, `npm run lint` 전체 통과 및 코드 주석 0건 확인
+- [x] 게임과 뷰어가 공유할 활성 매니페스트 및 플레이스홀더 PNG 준비 완료
 
 ---
 

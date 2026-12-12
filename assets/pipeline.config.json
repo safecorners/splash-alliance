@@ -1,7 +1,13 @@
 {
   "version": 1,
-  "tile": { "width": 64, "height": 32 },
-  "models": ["nb3", "gpt-image"],
+  "tile": {
+    "width": 64,
+    "height": 32
+  },
+  "models": [
+    "nb3",
+    "gpt-image"
+  ],
   "defaults": {
     "chromaKey": "#FF00FF",
     "keyTolerance": 38,
@@ -9,14 +15,53 @@
     "smartAlphaTransparentRatio": 0.05,
     "alphaThreshold": 128,
     "minComponentPixels": 64,
-    "cellInset": 4
+    "cellInset": 4,
+    "fringePasses": 2
   },
   "actions": [
-    { "name": "idle", "row": 0, "columns": [0, 1] },
-    { "name": "walk", "row": 1, "columns": [0, 1, 2, 3] },
-    { "name": "crouch", "row": 2, "columns": [0, 1] },
-    { "name": "shoot", "row": 3, "columns": [0, 1, 2] },
-    { "name": "soaked", "row": 4, "columns": [0, 3] }
+    {
+      "name": "idle",
+      "row": 0,
+      "columns": [
+        0,
+        1
+      ]
+    },
+    {
+      "name": "walk",
+      "row": 1,
+      "columns": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "crouch",
+      "row": 2,
+      "columns": [
+        0,
+        1
+      ]
+    },
+    {
+      "name": "shoot",
+      "row": 3,
+      "columns": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "soaked",
+      "row": 4,
+      "columns": [
+        0,
+        3
+      ]
+    }
   ],
   "kinds": {
     "merc": {
@@ -25,7 +70,10 @@
       "anchorX": 32,
       "anchorY": 56,
       "layout": "actionGrid",
-      "rawGrid": { "columns": 4, "rows": 5 },
+      "rawGrid": {
+        "columns": 4,
+        "rows": 5
+      },
       "removeBackground": true,
       "anchorMode": "foot",
       "footBandRatio": 0.12,
@@ -40,7 +88,10 @@
       "anchorY": 0,
       "layout": "strip",
       "frames": 1,
-      "rawGrid": { "columns": 1, "rows": 1 },
+      "rawGrid": {
+        "columns": 1,
+        "rows": 1
+      },
       "removeBackground": false,
       "anchorMode": "none",
       "scaleMode": "cover"
@@ -52,11 +103,16 @@
       "anchorY": 16,
       "layout": "strip",
       "frames": 1,
-      "rawGrid": { "columns": 1, "rows": 1 },
+      "rawGrid": {
+        "columns": 1,
+        "rows": 1
+      },
       "removeBackground": true,
       "anchorMode": "none",
       "scaleMode": "stretchBounds",
-      "diamondMask": true
+      "diamondMask": true,
+      "purgeKeyHue": true,
+      "tileEdgeErodePx": 2
     },
     "prop": {
       "frameWidth": 64,
@@ -65,7 +121,10 @@
       "anchorY": 54,
       "layout": "strip",
       "frames": 1,
-      "rawGrid": { "columns": 1, "rows": 1 },
+      "rawGrid": {
+        "columns": 1,
+        "rows": 1
+      },
       "removeBackground": true,
       "anchorMode": "bottomCenter",
       "scaleMode": "fit",
@@ -79,7 +138,10 @@
       "anchorY": 86,
       "layout": "strip",
       "frames": 1,
-      "rawGrid": { "columns": 1, "rows": 1 },
+      "rawGrid": {
+        "columns": 1,
+        "rows": 1
+      },
       "removeBackground": true,
       "anchorMode": "bottomCenter",
       "scaleMode": "fit",
@@ -93,42 +155,138 @@
       "anchorY": 24,
       "layout": "strip",
       "frames": 4,
-      "rawGrid": { "columns": 4, "rows": 1 },
+      "rawGrid": {
+        "columns": 4,
+        "rows": 1
+      },
       "removeBackground": true,
       "minComponentPixels": 6,
       "anchorMode": "unionCenter",
       "scaleMode": "unionFit",
       "maxWidth": 46,
-      "maxHeight": 46
+      "maxHeight": 46,
+      "purgeKeyHue": true
     }
   },
   "slots": {
-    "merc_rex_se": { "kind": "merc", "mercId": "merc_rex", "direction": "SE" },
-    "merc_rex_ne": { "kind": "merc", "mercId": "merc_rex", "direction": "NE" },
-    "merc_vix_se": { "kind": "merc", "mercId": "merc_vix", "direction": "SE" },
-    "merc_vix_ne": { "kind": "merc", "mercId": "merc_vix", "direction": "NE" },
-    "merc_kai_se": { "kind": "merc", "mercId": "merc_kai", "direction": "SE" },
-    "merc_kai_ne": { "kind": "merc", "mercId": "merc_kai", "direction": "NE" },
-    "merc_bruno_se": { "kind": "merc", "mercId": "merc_bruno", "direction": "SE", "targetHeight": 52 },
-    "merc_bruno_ne": { "kind": "merc", "mercId": "merc_bruno", "direction": "NE", "targetHeight": 52 },
-    "portrait_rex": { "kind": "portrait", "mercId": "merc_rex" },
-    "portrait_vix": { "kind": "portrait", "mercId": "merc_vix" },
-    "portrait_kai": { "kind": "portrait", "mercId": "merc_kai" },
-    "portrait_bruno": { "kind": "portrait", "mercId": "merc_bruno" },
-    "tile_nonslip": { "kind": "tile" },
-    "tile_deck": { "kind": "tile" },
-    "tile_water": { "kind": "tile", "frames": 3, "rawGrid": { "columns": 3, "rows": 1 } },
-    "prop_sunbed": { "kind": "prop", "cover": "half" },
-    "prop_flamingo": { "kind": "prop", "cover": "half" },
-    "prop_icebox": { "kind": "prop", "cover": "half" },
-    "prop_umbrella": { "kind": "propTall", "cover": "full" },
-    "prop_lifeguard": { "kind": "propTall", "cover": "full" },
-    "fx_splash": { "kind": "fx" }
+    "merc_rex_se": {
+      "kind": "merc",
+      "mercId": "merc_rex",
+      "direction": "SE"
+    },
+    "merc_rex_ne": {
+      "kind": "merc",
+      "mercId": "merc_rex",
+      "direction": "NE"
+    },
+    "merc_vix_se": {
+      "kind": "merc",
+      "mercId": "merc_vix",
+      "direction": "SE"
+    },
+    "merc_vix_ne": {
+      "kind": "merc",
+      "mercId": "merc_vix",
+      "direction": "NE"
+    },
+    "merc_kai_se": {
+      "kind": "merc",
+      "mercId": "merc_kai",
+      "direction": "SE"
+    },
+    "merc_kai_ne": {
+      "kind": "merc",
+      "mercId": "merc_kai",
+      "direction": "NE"
+    },
+    "merc_bruno_se": {
+      "kind": "merc",
+      "mercId": "merc_bruno",
+      "direction": "SE",
+      "targetHeight": 52
+    },
+    "merc_bruno_ne": {
+      "kind": "merc",
+      "mercId": "merc_bruno",
+      "direction": "NE",
+      "targetHeight": 52
+    },
+    "portrait_rex": {
+      "kind": "portrait",
+      "mercId": "merc_rex"
+    },
+    "portrait_vix": {
+      "kind": "portrait",
+      "mercId": "merc_vix"
+    },
+    "portrait_kai": {
+      "kind": "portrait",
+      "mercId": "merc_kai"
+    },
+    "portrait_bruno": {
+      "kind": "portrait",
+      "mercId": "merc_bruno"
+    },
+    "tile_nonslip": {
+      "kind": "tile"
+    },
+    "tile_deck": {
+      "kind": "tile"
+    },
+    "tile_water": {
+      "kind": "tile",
+      "frames": 3,
+      "rawGrid": {
+        "columns": 3,
+        "rows": 1
+      }
+    },
+    "prop_sunbed": {
+      "kind": "prop",
+      "cover": "half"
+    },
+    "prop_flamingo": {
+      "kind": "prop",
+      "cover": "half"
+    },
+    "prop_icebox": {
+      "kind": "prop",
+      "cover": "half"
+    },
+    "prop_umbrella": {
+      "kind": "propTall",
+      "cover": "full"
+    },
+    "prop_lifeguard": {
+      "kind": "propTall",
+      "cover": "full"
+    },
+    "fx_splash": {
+      "kind": "fx"
+    }
   },
   "audit": {
     "minOpaquePixels": 24,
-    "maxHeightJumpPx": { "idle": 4, "walk": 6, "crouch": 4, "shoot": 6, "soaked": 24, "default": 6 },
-    "coverageRatioRange": [0.4, 2.5],
-    "minTileSeamScore": 0.75
+    "maxHeightJumpPx": {
+      "idle": 4,
+      "walk": 6,
+      "crouch": 4,
+      "shoot": 6,
+      "soaked": 24,
+      "default": 6
+    },
+    "coverageRatioRange": [
+      0.4,
+      2.5
+    ],
+    "minTileSeamScore": 0.75,
+    "heightCheckedKinds": [
+      "merc",
+      "tile"
+    ],
+    "coverageCheckedKinds": [
+      "merc",
+      "tile"
+    ]
   }
 }

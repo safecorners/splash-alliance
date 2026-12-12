@@ -51,13 +51,13 @@
 각 태스크의 상세 수락 기준, 검증 명령어, 대상 파일은 [tasks/todo.md](./todo.md)에서 관리한다.
 
 ### Phase 1: 프로젝트 기반 및 제로-리터칭 에셋 파이프라인
-- [ ] 태스크 1: Vite + TypeScript + Vitest + ESLint 프로젝트 초기 구성
-- [ ] 태스크 2: 에셋 매니페스트 계약 및 플레이스홀더 픽셀 생성기 구현
-- [ ] 태스크 3: 제로-리터칭 자동 에셋 후처리 파이프라인(`process-assets.mjs`) 구현
+- [x] 태스크 1: Vite + TypeScript + Vitest + ESLint 프로젝트 초기 구성
+- [x] 태스크 2: 에셋 매니페스트 계약 및 플레이스홀더 픽셀 생성기 구현
+- [x] 태스크 3: 제로-리터칭 자동 에셋 후처리 파이프라인(`process-assets.mjs`) 구현
 
 ### 체크포인트 1: 기반 및 파이프라인 검증
-- [ ] `npm run assets:placeholders && npm run assets:process` 정상 완료
-- [ ] `npm test`, `npm run typecheck`, `npm run lint` 통과 및 코드 주석 0건 확인
+- [x] `npm run assets:placeholders && npm run assets:process` 정상 완료
+- [x] `npm test`, `npm run typecheck`, `npm run lint` 통과 및 코드 주석 0건 확인
 
 ### Phase 2: 공용 스프라이트 렌더러 및 개발자 전용 에셋 뷰어
 - [ ] 태스크 4: 공용 픽셀 스프라이트 및 대각선 좌우반전 렌더러 구현
