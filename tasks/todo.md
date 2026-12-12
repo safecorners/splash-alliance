@@ -103,14 +103,14 @@
 **설명:** 게임과 개발자 전용 뷰어가 함께 사용하는 `src/assets/spriteRenderer.ts`를 구현해 `imageSmoothingEnabled = false`, 정수 좌표, 발 앵커 기준 정렬, 그리고 `SE → SW` / `NE → NW` 런타임 좌우반전을 일관되게 처리한다.
 
 **수락 기준:**
-- [ ] `resolveDirectionRender('SW')`는 `{ sourceDir: 'SE', flipX: true }`, `'NW'`는 `{ sourceDir: 'NE', flipX: true }`를 반환한다(옵션 B 2방향 + 반전 불변식).
-- [ ] 일반 렌더링과 좌우반전 렌더링 모두 프레임의 `(anchorX, anchorY)`가 목표 월드 픽셀 좌표에 정확히 일치한다.
-- [ ] 단위 테스트가 방향 매핑, 프레임 인덱스 루프/클램프, 반전 앵커 좌표 계산을 검증한다.
+- [x] `resolveDirectionRender('SW')`는 `{ sourceDir: 'SE', flipX: true }`, `'NW'`는 `{ sourceDir: 'NE', flipX: true }`를 반환한다(옵션 B 2방향 + 반전 불변식).
+- [x] 일반 렌더링과 좌우반전 렌더링 모두 프레임의 `(anchorX, anchorY)`가 목표 월드 픽셀 좌표에 정확히 일치한다.
+- [x] 단위 테스트가 방향 매핑, 프레임 인덱스 루프/클램프, 반전 앵커 좌표 계산을 검증한다.
 
 **검증:**
-- [ ] 테스트 통과: `npm test -- tests/spriteRenderer.test.ts`
-- [ ] 빌드 성공: `npm run typecheck && npm run lint`
-- [ ] 수동 확인: 반전/비반전 앵커 정렬 수식 일치 여부 검토.
+- [x] 테스트 통과: `npm test -- tests/spriteRenderer.test.ts`
+- [x] 빌드 성공: `npm run typecheck && npm run lint`
+- [x] 수동 확인: 반전/비반전 앵커 정렬 수식 일치 여부 검토.
 
 **의존성:** 태스크 2
 
