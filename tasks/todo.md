@@ -14,14 +14,14 @@
 **설명:** 엄격 모드 TypeScript, Vitest, ESLint flat config, `sharp` 의존성을 갖춘 Vite 프로젝트를 초기화하고, `vite.config.ts`에서 프로덕션 빌드 시 `index.html`만 번들하며 `assets/candidates/`를 `dist/`에서 제외하도록 구성한다.
 
 **수락 기준:**
-- [ ] `package.json`에 `SPEC.md`의 모든 실행 명령어(`dev`, `build`, `preview`, `test`, `typecheck`, `lint`, `assets:placeholders`, `assets:process`)가 정의된다.
-- [ ] `tsconfig.json`에 `"strict": true`가 설정되고 `npm run typecheck`가 통과한다.
-- [ ] `vite.config.ts`가 `npm run build` 시 `index.html`만 출력하고 `dist/assets/candidates/`를 제거한다.
+- [x] `package.json`에 `SPEC.md`의 모든 실행 명령어(`dev`, `build`, `preview`, `test`, `typecheck`, `lint`, `assets:placeholders`, `assets:process`)가 정의된다.
+- [x] `tsconfig.json`에 `"strict": true`가 설정되고 `npm run typecheck`가 통과한다.
+- [x] `vite.config.ts`가 `npm run build` 시 `index.html`만 출력하고 `dist/assets/candidates/`를 제거한다.
 
 **검증:**
-- [ ] 테스트 통과: `npm test -- --passWithNoTests`
-- [ ] 빌드 성공: `npm run typecheck && npm run lint && npm run build`
-- [ ] 수동 확인: `npm run dev` 실행 후 `http://localhost:5173/`에서 초기 `index.html` 정상 로드 및 모든 코드 파일에 주석 0건 확인.
+- [x] 테스트 통과: `npm test -- --passWithNoTests`
+- [x] 빌드 성공: `npm run typecheck && npm run lint && npm run build`
+- [x] 수동 확인: `npm run dev` 실행 후 `http://localhost:5173/`에서 초기 `index.html` 정상 로드 및 모든 코드 파일에 주석 0건 확인.
 
 **의존성:** 없음
 
