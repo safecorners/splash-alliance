@@ -117,7 +117,7 @@ function parseAnimations(value: unknown, label: string, rows: number, columns: n
   return tracks;
 }
 
-function parseSpriteEntry(id: string, value: unknown): SpriteEntry {
+export function parseSpriteEntry(id: string, value: unknown): SpriteEntry {
   const label = `sprites.${id}`;
   if (!isRecord(value)) {
     throw new Error(`${label} must be an object.`);
