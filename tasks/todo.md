@@ -41,14 +41,14 @@
 **설명:** 파이프라인 설정(`assets/pipeline.config.json`), 기본 2+2 모델 선택 파일(`assets/selection.json`), 타입 안전 런타임 매니페스트 로더(`src/assets/manifest.ts`), 그리고 용병 4명(`merc_rex`, `merc_vix`, `merc_kai`, `merc_bruno`의 `SE`/`NE` 5동작 시트 + 초상화 4장), 바닥 타일 3종, 엄폐물 프롭 5종, `fx_splash` 플레이스홀더 PNG를 생성하는 `scripts/generate-placeholders.mjs`를 구현한다.
 
 **수락 기준:**
-- [ ] `npm run assets:placeholders`가 `SPEC.md`의 모든 슬롯 PNG를 정확한 프레임 크기(`64×64` 용병/초상화/하프 프롭, `64×96` 풀 프롭, `64×32` 타일, `48×48` FX)로 생성하고 `public/assets/manifest.json`을 출력한다.
-- [ ] 플레이스홀더 용병 4명은 각자의 고유 컬러·물총 실루엣과 5개 동작(`idle`/`walk`/`crouch`/`shoot`/`soaked`) 프레임 변화를 시각적으로 구분할 수 있게 그려진다.
-- [ ] `tests/manifest.test.ts`가 매니페스트 스키마와 참조 PNG 파일 존재 여부를 검증한다.
+- [x] `npm run assets:placeholders`가 `SPEC.md`의 모든 슬롯 PNG를 정확한 프레임 크기(`64×64` 용병/초상화/하프 프롭, `64×96` 풀 프롭, `64×32` 타일, `48×48` FX)로 생성하고 `public/assets/manifest.json`을 출력한다.
+- [x] 플레이스홀더 용병 4명은 각자의 고유 컬러·물총 실루엣과 5개 동작(`idle`/`walk`/`crouch`/`shoot`/`soaked`) 프레임 변화를 시각적으로 구분할 수 있게 그려진다.
+- [x] `tests/manifest.test.ts`가 매니페스트 스키마와 참조 PNG 파일 존재 여부를 검증한다.
 
 **검증:**
-- [ ] 테스트 통과: `npm test -- tests/manifest.test.ts`
-- [ ] 빌드 성공: `npm run assets:placeholders && npm run typecheck`
-- [ ] 수동 확인: `public/assets/manifest.json`에 용병 4명·초상화 4장·타일 3종·프롭 5종·`fx_splash` 항목이 모두 포함되어 있는지 확인.
+- [x] 테스트 통과: `npm test -- tests/manifest.test.ts`
+- [x] 빌드 성공: `npm run assets:placeholders && npm run typecheck`
+- [x] 수동 확인: `public/assets/manifest.json`에 용병 4명·초상화 4장·타일 3종·프롭 5종·`fx_splash` 항목이 모두 포함되어 있는지 확인.
 
 **의존성:** 태스크 1
 

@@ -1,0 +1,540 @@
+{
+  "version": 1,
+  "tile": {
+    "width": 64,
+    "height": 32
+  },
+  "sprites": {
+    "merc_rex_se": {
+      "id": "merc_rex_se",
+      "kind": "merc",
+      "src": "assets/active/merc_rex_se.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 56,
+      "columns": 4,
+      "rows": 5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 2
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4
+        },
+        "crouch": {
+          "row": 2,
+          "frames": 2
+        },
+        "shoot": {
+          "row": 3,
+          "frames": 3
+        },
+        "soaked": {
+          "row": 4,
+          "frames": 2
+        }
+      },
+      "mercId": "merc_rex",
+      "direction": "SE"
+    },
+    "merc_rex_ne": {
+      "id": "merc_rex_ne",
+      "kind": "merc",
+      "src": "assets/active/merc_rex_ne.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 56,
+      "columns": 4,
+      "rows": 5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 2
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4
+        },
+        "crouch": {
+          "row": 2,
+          "frames": 2
+        },
+        "shoot": {
+          "row": 3,
+          "frames": 3
+        },
+        "soaked": {
+          "row": 4,
+          "frames": 2
+        }
+      },
+      "mercId": "merc_rex",
+      "direction": "NE"
+    },
+    "merc_vix_se": {
+      "id": "merc_vix_se",
+      "kind": "merc",
+      "src": "assets/active/merc_vix_se.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 56,
+      "columns": 4,
+      "rows": 5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 2
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4
+        },
+        "crouch": {
+          "row": 2,
+          "frames": 2
+        },
+        "shoot": {
+          "row": 3,
+          "frames": 3
+        },
+        "soaked": {
+          "row": 4,
+          "frames": 2
+        }
+      },
+      "mercId": "merc_vix",
+      "direction": "SE"
+    },
+    "merc_vix_ne": {
+      "id": "merc_vix_ne",
+      "kind": "merc",
+      "src": "assets/active/merc_vix_ne.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 56,
+      "columns": 4,
+      "rows": 5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 2
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4
+        },
+        "crouch": {
+          "row": 2,
+          "frames": 2
+        },
+        "shoot": {
+          "row": 3,
+          "frames": 3
+        },
+        "soaked": {
+          "row": 4,
+          "frames": 2
+        }
+      },
+      "mercId": "merc_vix",
+      "direction": "NE"
+    },
+    "merc_kai_se": {
+      "id": "merc_kai_se",
+      "kind": "merc",
+      "src": "assets/active/merc_kai_se.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 56,
+      "columns": 4,
+      "rows": 5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 2
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4
+        },
+        "crouch": {
+          "row": 2,
+          "frames": 2
+        },
+        "shoot": {
+          "row": 3,
+          "frames": 3
+        },
+        "soaked": {
+          "row": 4,
+          "frames": 2
+        }
+      },
+      "mercId": "merc_kai",
+      "direction": "SE"
+    },
+    "merc_kai_ne": {
+      "id": "merc_kai_ne",
+      "kind": "merc",
+      "src": "assets/active/merc_kai_ne.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 56,
+      "columns": 4,
+      "rows": 5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 2
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4
+        },
+        "crouch": {
+          "row": 2,
+          "frames": 2
+        },
+        "shoot": {
+          "row": 3,
+          "frames": 3
+        },
+        "soaked": {
+          "row": 4,
+          "frames": 2
+        }
+      },
+      "mercId": "merc_kai",
+      "direction": "NE"
+    },
+    "merc_bruno_se": {
+      "id": "merc_bruno_se",
+      "kind": "merc",
+      "src": "assets/active/merc_bruno_se.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 56,
+      "columns": 4,
+      "rows": 5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 2
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4
+        },
+        "crouch": {
+          "row": 2,
+          "frames": 2
+        },
+        "shoot": {
+          "row": 3,
+          "frames": 3
+        },
+        "soaked": {
+          "row": 4,
+          "frames": 2
+        }
+      },
+      "mercId": "merc_bruno",
+      "direction": "SE"
+    },
+    "merc_bruno_ne": {
+      "id": "merc_bruno_ne",
+      "kind": "merc",
+      "src": "assets/active/merc_bruno_ne.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 56,
+      "columns": 4,
+      "rows": 5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 2
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4
+        },
+        "crouch": {
+          "row": 2,
+          "frames": 2
+        },
+        "shoot": {
+          "row": 3,
+          "frames": 3
+        },
+        "soaked": {
+          "row": 4,
+          "frames": 2
+        }
+      },
+      "mercId": "merc_bruno",
+      "direction": "NE"
+    },
+    "portrait_rex": {
+      "id": "portrait_rex",
+      "kind": "portrait",
+      "src": "assets/active/portrait_rex.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 0,
+      "anchorY": 0,
+      "columns": 1,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 1
+        }
+      },
+      "mercId": "merc_rex"
+    },
+    "portrait_vix": {
+      "id": "portrait_vix",
+      "kind": "portrait",
+      "src": "assets/active/portrait_vix.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 0,
+      "anchorY": 0,
+      "columns": 1,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 1
+        }
+      },
+      "mercId": "merc_vix"
+    },
+    "portrait_kai": {
+      "id": "portrait_kai",
+      "kind": "portrait",
+      "src": "assets/active/portrait_kai.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 0,
+      "anchorY": 0,
+      "columns": 1,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 1
+        }
+      },
+      "mercId": "merc_kai"
+    },
+    "portrait_bruno": {
+      "id": "portrait_bruno",
+      "kind": "portrait",
+      "src": "assets/active/portrait_bruno.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 0,
+      "anchorY": 0,
+      "columns": 1,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 1
+        }
+      },
+      "mercId": "merc_bruno"
+    },
+    "tile_nonslip": {
+      "id": "tile_nonslip",
+      "kind": "tile",
+      "src": "assets/active/tile_nonslip.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 32,
+      "anchorX": 32,
+      "anchorY": 16,
+      "columns": 1,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 1
+        }
+      }
+    },
+    "tile_deck": {
+      "id": "tile_deck",
+      "kind": "tile",
+      "src": "assets/active/tile_deck.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 32,
+      "anchorX": 32,
+      "anchorY": 16,
+      "columns": 1,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 1
+        }
+      }
+    },
+    "tile_water": {
+      "id": "tile_water",
+      "kind": "tile",
+      "src": "assets/active/tile_water.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 32,
+      "anchorX": 32,
+      "anchorY": 16,
+      "columns": 3,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 3
+        }
+      }
+    },
+    "prop_sunbed": {
+      "id": "prop_sunbed",
+      "kind": "prop",
+      "src": "assets/active/prop_sunbed.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 54,
+      "columns": 1,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 1
+        }
+      },
+      "cover": "half"
+    },
+    "prop_flamingo": {
+      "id": "prop_flamingo",
+      "kind": "prop",
+      "src": "assets/active/prop_flamingo.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 54,
+      "columns": 1,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 1
+        }
+      },
+      "cover": "half"
+    },
+    "prop_icebox": {
+      "id": "prop_icebox",
+      "kind": "prop",
+      "src": "assets/active/prop_icebox.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 54,
+      "columns": 1,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 1
+        }
+      },
+      "cover": "half"
+    },
+    "prop_umbrella": {
+      "id": "prop_umbrella",
+      "kind": "propTall",
+      "src": "assets/active/prop_umbrella.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 96,
+      "anchorX": 32,
+      "anchorY": 86,
+      "columns": 1,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 1
+        }
+      },
+      "cover": "full"
+    },
+    "prop_lifeguard": {
+      "id": "prop_lifeguard",
+      "kind": "propTall",
+      "src": "assets/active/prop_lifeguard.png",
+      "source": "placeholder",
+      "frameWidth": 64,
+      "frameHeight": 96,
+      "anchorX": 32,
+      "anchorY": 86,
+      "columns": 1,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 1
+        }
+      },
+      "cover": "full"
+    },
+    "fx_splash": {
+      "id": "fx_splash",
+      "kind": "fx",
+      "src": "assets/active/fx_splash.png",
+      "source": "placeholder",
+      "frameWidth": 48,
+      "frameHeight": 48,
+      "anchorX": 24,
+      "anchorY": 24,
+      "columns": 4,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 4
+        }
+      }
+    }
+  }
+}
