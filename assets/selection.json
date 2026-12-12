@@ -1,0 +1,23 @@
+{
+  "fx_splash": "nb3",
+  "merc_kai_se": "nb3",
+  "merc_rex_se": "nb3",
+  "prop_flamingo": "nb3",
+  "prop_icebox": "nb3",
+  "prop_lifeguard": "nb3",
+  "prop_sunbed": "nb3",
+  "prop_umbrella": "nb3",
+  "tile_deck": "nb3",
+  "tile_nonslip": "nb3",
+  "tile_water": "nb3",
+  "merc_bruno_ne": "gpt-image",
+  "merc_bruno_se": "gpt-image",
+  "merc_kai_ne": "gpt-image",
+  "merc_rex_ne": "gpt-image",
+  "merc_vix_ne": "gpt-image",
+  "merc_vix_se": "gpt-image",
+  "portrait_bruno": "gpt-image",
+  "portrait_kai": "gpt-image",
+  "portrait_rex": "gpt-image",
+  "portrait_vix": "gpt-image"
+}
