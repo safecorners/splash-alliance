@@ -153,14 +153,14 @@
 **설명:** `/viewer.html`에 엄폐물 프롭 5종의 알파 프린지·캐릭터 앞/뒤 Y-정렬 인스펙터와, 타일·프롭·FX 동일 슬롯 비교 및 용병 `2 × nb3` vs `2 × gpt-image` 교차 라인업 동기화 비교(감사 지표 포함)를 지원하는 비교 패널을 추가한다.
 
 **수락 기준:**
-- [ ] 프롭 인스펙터가 엄폐물 5종(`sunbed`, `flamingo`, `icebox`, `umbrella`, `lifeguard`)의 배경 전환(체커보드/블랙/마젠타/풀 타일)과 용병 앞/뒤 배치 Y-정렬 토글을 제공한다.
-- [ ] 비교 패널이 동일 슬롯 `nb3` vs `gpt-image` 후보 비교와 교차 용병(`nb3` 용병 vs `gpt-image` 용병) 스케일·팔레트 조화 동기화 재생 및 `reports/asset-audit.json` 지표를 표시한다.
-- [ ] `viewer.html`은 `index.html` 어디에서도 링크되지 않는다.
+- [x] 프롭 인스펙터가 엄폐물 5종(`sunbed`, `flamingo`, `icebox`, `umbrella`, `lifeguard`)의 배경 전환(체커보드/블랙/마젠타/풀 타일)과 용병 앞/뒤 배치 Y-정렬 토글을 제공한다.
+- [x] 비교 패널이 동일 슬롯 `nb3` vs `gpt-image` 후보 비교와 교차 용병(`nb3` 용병 vs `gpt-image` 용병) 스케일·팔레트 조화 동기화 재생 및 `reports/asset-audit.json` 지표를 표시한다.
+- [x] `viewer.html`은 `index.html` 어디에서도 링크되지 않는다.
 
 **검증:**
-- [ ] 테스트 통과: `npm test`
-- [ ] 빌드 성공: `npm run typecheck && npm run lint`
-- [ ] 수동 확인: `/viewer.html`에서 프롭 앞/뒤 가림 상태와 NB3 vs GPT Image 비교 탭 동작 확인.
+- [x] 테스트 통과: `npm test`
+- [x] 빌드 성공: `npm run typecheck && npm run lint`
+- [x] 수동 확인: `/viewer.html`에서 프롭 앞/뒤 가림 상태와 NB3 vs GPT Image 비교 탭 동작 확인.
 
 **의존성:** 태스크 5
 
@@ -174,9 +174,9 @@
 ---
 
 ## 체크포인트 2: 태스크 4–6 완료 후 (개발자 에셋 검수 게이트)
-- [ ] 전체 테스트·타입체크·린트 통과 및 코드 주석 0건 확인
-- [ ] `/viewer.html`로 실제 나노바나나3·GPT Image 에셋을 즉시 투입·검수할 수 있는 상태 도달
-- [ ] (병행 마일스톤) 첫 AI 원본 에셋을 `assets/raw/{nb3,gpt-image}/`에 투입 후 `npm run assets:process` 실행 및 `/viewer.html` 검수
+- [x] 전체 테스트·타입체크·린트 통과 및 코드 주석 0건 확인
+- [x] `/viewer.html`로 실제 나노바나나3·GPT Image 에셋을 즉시 투입·검수할 수 있는 상태 도달
+- [x] (병행 마일스톤) 첫 AI 원본 에셋을 `assets/raw/{nb3,gpt-image}/`에 투입 후 `npm run assets:process` 실행 및 `/viewer.html` 검수
 
 ---
 

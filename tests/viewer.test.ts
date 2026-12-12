@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isoDiamondOutlinePixels } from '../src/assets/overlays';
+import { compareByDepth, sortByDepth } from '../src/assets/depthSort';
 import { resolveSubjectSprite } from '../src/viewer/animInspector';
+import { pickLineupModel } from '../src/viewer/compareInspector';
+import { buildPropScene } from '../src/viewer/propInspector';
 import { CARPET_SIZE, isoCarpetCells } from '../src/viewer/tileInspector';
 import { parseCandidateIndex } from '../src/viewer/viewerKit';
 
@@ -42,5 +45,29 @@ describe('개발자 뷰어 순수 로직', () => {
   it('index.html은 개발자 뷰어를 링크하지 않는다', () => {
     const indexHtml = readFileSync(resolve(PROJECT_ROOT, 'index.html'), 'utf8');
     expect(indexHtml).not.toMatch(/viewer/i);
+  });
+
+  it('프롭 뒤 용병은 먼저, 프롭 앞 용병은 나중에 그려진다(Y-정렬)', () => {
+    expect(buildPropScene('behind').map((item) => item.kind)).toEqual(['merc', 'prop']);
+    expect(buildPropScene('front').map((item) => item.kind)).toEqual(['prop', 'merc']);
+    expect(buildPropScene('none').map((item) => item.kind)).toEqual(['prop']);
+  });
+
+  it('깊이 정렬은 발 Y → 레이어 → 발 X 순으로 비교하며 원본을 변경하지 않는다', () => {
+    const items = [
+      { footY: 20, footX: 5 },
+      { footY: 10, footX: 9 },
+      { footY: 10, footX: 1, layer: 1 },
+      { footY: 10, footX: 3 },
+    ];
+    expect(sortByDepth(items)).toEqual([items[3], items[1], items[2], items[0]]);
+    expect(items[0]).toEqual({ footY: 20, footX: 5 });
+    expect(compareByDepth({ footY: 1, footX: 0 }, { footY: 1, footX: 0 })).toBe(0);
+  });
+
+  it('교차 라인업은 우선 모델 후보가 없으면 다른 모델로 대체한다', () => {
+    expect(pickLineupModel({ nb3: {}, 'gpt-image': {} }, 'gpt-image')).toBe('gpt-image');
+    expect(pickLineupModel({ 'gpt-image': {} }, 'nb3')).toBe('gpt-image');
+    expect(pickLineupModel({}, 'nb3')).toBeNull();
   });
 });

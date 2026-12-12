@@ -1,5 +1,7 @@
 import './viewer.css';
 import { createAnimInspector } from './animInspector';
+import { createCompareInspector } from './compareInspector';
+import { createPropInspector } from './propInspector';
 import { createTileInspector } from './tileInspector';
 import { buttonControl, element, loadViewerData, type Inspector, type ViewerData } from './viewerKit';
 
@@ -12,6 +14,8 @@ export interface InspectorTab {
 export const INSPECTOR_TABS: InspectorTab[] = [
   { id: 'anim', label: '용병 애니메이션', create: createAnimInspector },
   { id: 'tiles', label: '타일 이음새', create: createTileInspector },
+  { id: 'props', label: '프롭 Y-정렬', create: createPropInspector },
+  { id: 'compare', label: 'NB3 vs GPT 비교', create: createCompareInspector },
 ];
 
 function mountTabs(container: HTMLElement, data: ViewerData, tabs: InspectorTab[]): void {
