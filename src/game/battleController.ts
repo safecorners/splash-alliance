@@ -1,6 +1,6 @@
 import type { MercId } from '../assets/manifest';
 import { chooseNextRivalAction, type RivalAction } from './ai';
-import { calculateShotPreview, type ShotResolution } from './combat';
+import { calculateShotPreview, type Rng, type ShotResolution } from './combat';
 import { getCursorCss, resolveBattleCursor, type CursorHover } from './cursors';
 import { getFacingDirection, gridToScreen, isInsideGrid, screenToGrid, type GridPoint, type ScreenPoint } from './iso';
 import { getTileAt } from './mapData';
@@ -21,6 +21,7 @@ import {
   type BattleScene,
   type InteractionMode,
   type RendererAssets,
+  type TutorialMarker,
   type UnitMotion,
 } from './renderer';
 import { getMercProfile } from './roster';
@@ -82,6 +83,7 @@ export interface BattleControllerOptions {
   assets: RendererAssets;
   battle: BattleState;
   sound?: SoundEngine;
+  rng?: Rng;
   onChange?: (snapshot: BattleSnapshot) => void;
   onFinish?: (state: BattleState) => void;
 }
@@ -97,6 +99,7 @@ export interface BattleController {
   toggleStance(): void;
   endPlayerTurn(): void;
   setInputPaused(paused: boolean): void;
+  setTutorialMarker(marker: TutorialMarker | null): void;
   destroy(): void;
 }
 
@@ -137,6 +140,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
   let drag: PointerDrag | null = null;
   let inspectedRivalId: MercId | null = null;
   let lockedRivalId: MercId | null = null;
+  let tutorialMarker: TutorialMarker | null = null;
   let cursorCss = '';
   let reachableCache: { state: BattleState; tiles: ReachableTile[] } | null = null;
   let cameraCenter = clampCameraCenter(gridToScreen(getActiveUnit(state).x, getActiveUnit(state).y));
@@ -267,7 +271,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
 
   const animateMove = async (unitId: MercId, destination: Readonly<GridPoint>): Promise<boolean> => {
     const start = getUnit(state, unitId);
-    const result = moveUnit(state, unitId, destination);
+    const result = moveUnit(state, unitId, destination, options.rng);
     if (!start || !result.ok) {
       return false;
     }
@@ -291,7 +295,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
   };
 
   const animateShot = async (attackerId: MercId, targetId: MercId): Promise<boolean> => {
-    const result = fireWaterGun(state, attackerId, targetId);
+    const result = fireWaterGun(state, attackerId, targetId, options.rng);
     if (!result.ok) {
       return false;
     }
@@ -593,6 +597,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
             maxRange: getMercProfile(active.id).maxRange,
           }
         : null,
+      tutorialMarker: interactive ? tutorialMarker : null,
       textScale: canvas.clientWidth >= LARGE_CANVAS_WIDTH ? 1 : 2,
     };
   };
@@ -764,6 +769,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
     toggleStance,
     endPlayerTurn,
     setInputPaused,
+    setTutorialMarker: (marker) => (tutorialMarker = marker),
     destroy: () => {
       listeners.abort();
       cancelAnimationFrame(frameRequest);

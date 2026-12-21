@@ -1,3 +1,5 @@
+import type { MercId } from '../assets/manifest';
+import { createBattleController, type BattleController, type BattleSnapshot } from './battleController';
 import {
   COVER_PENALTIES,
   CROUCH_ATTACK_BONUS,
@@ -7,9 +9,22 @@ import {
   MIN_HIT_CHANCE,
 } from './combat';
 import { createButton, createElement } from './domKit';
+import { createBattleHud, createFramedPortrait, createResultOverlay, type PortraitAssets } from './hud';
 import { TILE_MOVE_COSTS } from './mapData';
+import type { RendererAssets } from './renderer';
 import { MERC_ROSTER, SQUAD_SIZE } from './roster';
-import { STANCE_AP_COST } from './state';
+import type { SoundEngine } from './sound';
+import { STANCE_AP_COST, type BattleState } from './state';
+import {
+  advanceTutorialProgress,
+  createTutorialBattleState,
+  createTutorialProgress,
+  describeTutorialTip,
+  getTutorialObjective,
+  getTutorialStep,
+  TUTORIAL_STEPS,
+  type TutorialProgress,
+} from './tutorialFlow';
 
 export type TutorialSectionId = 'draft' | 'movement' | 'combat' | 'controls';
 export type TutorialBadgeKind = 'key' | 'mouse' | 'rule' | 'ally' | 'rival';
@@ -32,10 +47,20 @@ export interface TutorialSection {
   rules: readonly TutorialRule[];
 }
 
-export interface TutorialScreenOptions {
-  onBack: () => void;
+export type BootCampAssets = PortraitAssets & RendererAssets;
+
+export interface InteractiveTutorialOptions {
+  assets: BootCampAssets;
+  sound: SoundEngine;
+  onTitle: () => void;
   onHire: () => void;
+  onRestart: () => void;
   extraHeaderActions?: readonly Node[];
+}
+
+export interface InteractiveTutorialScreen {
+  element: HTMLElement;
+  dispose: () => void;
 }
 
 export interface TutorialModalOptions {
@@ -51,6 +76,8 @@ export interface TutorialModal {
 }
 
 const TUTORIAL_TITLE = 'FIELD MANUAL: 전술 교범';
+const COMPLETION_TITLE = 'BOOT CAMP COMPLETE!';
+const INSTRUCTOR_PORTRAIT_SIZE = 64;
 const MERC_CALLSIGNS = MERC_ROSTER.map(({ callsign }) => callsign).join(', ');
 const UNHIRED_COUNT = MERC_ROSTER.length - SQUAD_SIZE;
 
@@ -155,23 +182,6 @@ function createTutorialGrid(): HTMLElement {
   return createElement('div', { className: 'tutorial-grid' }, TUTORIAL_SECTIONS.map(createSectionCard));
 }
 
-export function createTutorialScreen(options: TutorialScreenOptions): HTMLElement {
-  return createElement('main', { className: 'screen tutorial-screen' }, [
-    createElement('header', { className: 'terminal-bar bevel' }, [
-      createElement('h1', { className: 'terminal-title', text: TUTORIAL_TITLE }),
-      createElement('div', { className: 'battle-actions' }, [
-        ...(options.extraHeaderActions ?? []),
-        createButton('command-button', '[ BACK ]', options.onBack),
-      ]),
-    ]),
-    createTutorialGrid(),
-    createElement('footer', { className: 'terminal-bar bevel' }, [
-      createElement('p', { text: '교범은 전투 중에도 [ ? HELP ]로 다시 열 수 있다.' }),
-      createButton('command-button command-primary', '[ HIRE SQUAD ]', options.onHire),
-    ]),
-  ]);
-}
-
 export function createTutorialModal(options: TutorialModalOptions = {}): TutorialModal {
   let openListeners: AbortController | null = null;
   let pressedBackdrop = false;
@@ -231,6 +241,273 @@ export function createTutorialModal(options: TutorialModalOptions = {}): Tutoria
     destroy: () => {
       stopListening();
       element.remove();
+    },
+  };
+}
+
+export interface FieldManualOptions {
+  sound: SoundEngine;
+  sections: readonly HTMLElement[];
+  getController: () => BattleController;
+}
+
+export interface FieldManual {
+  modal: TutorialModal;
+  open(): void;
+}
+
+export function setSectionsInert(sections: readonly HTMLElement[], inert: boolean): void {
+  sections.forEach((section) => (section.inert = inert));
+}
+
+export function createFieldManual({ sound, sections, getController }: FieldManualOptions): FieldManual {
+  let focusBeforeOpen: HTMLElement | null = null;
+  const modal = createTutorialModal({
+    onClose: () => {
+      sound.play('uiClick');
+      setSectionsInert(sections, false);
+      getController().setInputPaused(false);
+      focusBeforeOpen?.focus();
+    },
+  });
+  return {
+    modal,
+    open: () => {
+      sound.play('uiClick');
+      focusBeforeOpen = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      getController().setInputPaused(true);
+      setSectionsInert(sections, true);
+      modal.open();
+    },
+  };
+}
+
+interface InstructorBanner {
+  element: HTMLElement;
+  update(progress: TutorialProgress, state: BattleState): void;
+}
+
+function createStepPills(): { element: HTMLElement; update: (progress: TutorialProgress) => void } {
+  const pills = TUTORIAL_STEPS.map(() => createElement('li', { className: 'step-pill' }));
+  const element = createElement('ol', { className: 'step-pills' }, pills);
+  return {
+    element,
+    update: ({ stepIndex }) =>
+      pills.forEach((pill, index) => {
+        const done = index < stepIndex;
+        pill.dataset.status = done ? 'done' : index === stepIndex ? 'active' : 'waiting';
+        pill.textContent = done ? '✓' : String(index + 1);
+        pill.setAttribute('aria-label', `${index + 1}단계 ${TUTORIAL_STEPS[index]?.title ?? ''}${done ? ' 완료' : ''}`);
+        if (index === stepIndex) {
+          pill.setAttribute('aria-current', 'step');
+        } else {
+          pill.removeAttribute('aria-current');
+        }
+      }),
+  };
+}
+
+function createInstructorBanner(assets: BootCampAssets): InstructorBanner {
+  const portraits = new Map(
+    TUTORIAL_STEPS.map(({ instructorId }) => [
+      instructorId,
+      createFramedPortrait(assets, instructorId, INSTRUCTOR_PORTRAIT_SIZE),
+    ]),
+  );
+  const portraitSlot = createElement('div', { className: 'instructor-portrait' });
+  const pills = createStepPills();
+  const title = createElement('h2', { className: 'instructor-title' });
+  const instruction = createElement('p', { className: 'instructor-instruction' });
+  const tip = createElement('p', { className: 'instructor-tip' });
+  const message = createElement('div', { className: 'instructor-message' }, [title, instruction, tip]);
+  message.setAttribute('role', 'status');
+  const element = createElement('section', { className: 'instructor-banner bevel' }, [
+    portraitSlot,
+    message,
+    pills.element,
+  ]);
+  element.setAttribute('aria-label', '교관 통신');
+  let instructorId: MercId | null = null;
+  const show = (nextInstructor: MercId, texts: readonly [string, string, string]): void => {
+    const portrait = portraits.get(nextInstructor);
+    if (portrait && instructorId !== nextInstructor) {
+      instructorId = nextInstructor;
+      portraitSlot.replaceChildren(portrait);
+    }
+    [title, instruction, tip].forEach((line, index) => {
+      const text = texts[index] ?? '';
+      if (line.textContent !== text) {
+        line.textContent = text;
+      }
+    });
+  };
+  return {
+    element,
+    update: (progress, state) => {
+      const step = getTutorialStep(progress);
+      pills.update(progress);
+      if (step) {
+        show(step.instructorId, [
+          `STEP ${progress.stepIndex + 1}/${TUTORIAL_STEPS.length} — ${step.title}`,
+          step.instruction,
+          `TIP: ${describeTutorialTip(progress, state)}`,
+        ]);
+      } else {
+        show('merc_rex', [
+          'BOOT CAMP COMPLETE!',
+          '훈련 과정을 모두 마쳤습니다. 이제 실전에 투입될 준비가 됐습니다.',
+          'TIP: 남은 교전을 마저 치르거나 [ SKIP → HIRE ]로 용병을 고용하세요.',
+        ]);
+      }
+    },
+  };
+}
+
+interface CompletionOptions {
+  canContinue: boolean;
+  onHire: () => void;
+  onContinue: () => void;
+  onReplay: () => void;
+}
+
+function createCompletionOverlay(options: CompletionOptions): HTMLElement {
+  const continueButton = createButton('command-button', '[ CONTINUE SKIRMISH ]', options.onContinue);
+  const panel = createElement('section', { className: 'result-panel boot-camp-complete bevel' }, [
+    createElement('h2', { className: 'result-title', text: COMPLETION_TITLE }),
+    createElement(
+      'ul',
+      { className: 'completion-list' },
+      TUTORIAL_STEPS.map(({ title }) => createElement('li', { text: title })),
+    ),
+    createElement('p', {
+      className: 'completion-text',
+      text: options.canContinue
+        ? '훈련 수료! 바로 스쿼드를 꾸리거나, 남은 교전을 자유롭게 이어가세요.'
+        : '훈련 교전 종료! 이제 6인 용병 풀에서 스쿼드를 꾸리세요.',
+    }),
+    createElement('div', { className: 'result-actions' }, [
+      createButton('command-button command-primary', '[ HIRE SQUAD ]', options.onHire),
+      ...(options.canContinue ? [continueButton] : []),
+      createButton('command-button', '[ REPLAY ]', options.onReplay),
+    ]),
+  ]);
+  panel.tabIndex = -1;
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-label', COMPLETION_TITLE);
+  return createElement('div', { className: 'result-overlay' }, [panel]);
+}
+
+export function createInteractiveTutorialScreen(options: InteractiveTutorialOptions): InteractiveTutorialScreen {
+  const { assets, sound } = options;
+  const battle = createTutorialBattleState();
+  let previousState = battle;
+  let progress = createTutorialProgress();
+  let completion: HTMLElement | null = null;
+  let celebrated = false;
+
+  const withClick = (action: () => void) => (): void => {
+    sound.play('uiClick');
+    action();
+  };
+  const canvas = createElement('canvas', { className: 'battle-canvas' });
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', '실전 훈련장. 교관의 안내에 따라 타일과 라이벌을 클릭한다.');
+  const getController = (): BattleController => controller;
+  const hud = createBattleHud({ assets, battle, getController });
+  const banner = createInstructorBanner(assets);
+  const manualButton = createButton('command-button', '[ ? MANUAL ]', () => manual.open());
+  manualButton.setAttribute('aria-haspopup', 'dialog');
+  const header = createElement('header', { className: 'terminal-bar battle-header bevel' }, [
+    createElement('h1', { className: 'terminal-title', text: 'BOOT CAMP · 실전 훈련장' }),
+    createElement('div', { className: 'battle-actions' }, [
+      ...(options.extraHeaderActions ?? []),
+      manualButton,
+      createButton('command-button', '[ RESTART ]', withClick(options.onRestart)),
+      createButton('command-button', '[ SKIP → HIRE ]', withClick(options.onHire)),
+      createButton('command-button', '[ TITLE ]', withClick(options.onTitle)),
+    ]),
+  ]);
+  header.addEventListener('mousedown', (event) => event.preventDefault());
+  const sections = [header, banner.element, createElement('div', { className: 'battle-stage' }, [canvas]), hud.element];
+  const manual = createFieldManual({ sound, sections, getController });
+  const element = createElement('main', { className: 'screen battle-screen boot-camp-screen' }, [
+    ...sections,
+    manual.modal.element,
+  ]);
+
+  const showDialog = (overlay: HTMLElement): void => {
+    manual.modal.close();
+    controller.setInputPaused(true);
+    setSectionsInert(sections, true);
+    element.append(overlay);
+    overlay.querySelector<HTMLElement>('[role="dialog"]')?.focus();
+  };
+  const dismissCompletion = (): void => {
+    completion?.remove();
+    completion = null;
+    setSectionsInert(sections, false);
+    controller.setInputPaused(false);
+    element.focus();
+  };
+  const celebrate = (canContinue: boolean): void => {
+    celebrated = true;
+    sound.play('victory');
+    completion = createCompletionOverlay({
+      canContinue,
+      onHire: withClick(options.onHire),
+      onContinue: withClick(dismissCompletion),
+      onReplay: withClick(options.onRestart),
+    });
+    showDialog(completion);
+  };
+  const renderGuidance = (state: BattleState): void => {
+    banner.update(progress, state);
+    element.dataset.step = getTutorialStep(progress)?.id ?? 'complete';
+    controller.setTutorialMarker(getTutorialObjective(progress, state));
+  };
+  const handleChange = (snapshot: BattleSnapshot): void => {
+    const next = advanceTutorialProgress(progress, previousState, snapshot.state);
+    previousState = snapshot.state;
+    if (next !== progress) {
+      progress = next;
+      sound.play('uiHire');
+    }
+    hud.update(snapshot);
+    renderGuidance(snapshot.state);
+    if (progress.completed && !snapshot.busy && !celebrated) {
+      celebrate(snapshot.state.outcome === 'ongoing');
+    }
+  };
+  const showFinalResult = (state: BattleState): void => {
+    if (completion) {
+      return;
+    }
+    sound.play(state.outcome === 'ally_victory' ? 'victory' : 'defeat');
+    showDialog(
+      createResultOverlay({
+        assets,
+        state,
+        onRematch: withClick(options.onRestart),
+        onHireNewSquad: withClick(options.onHire),
+      }),
+    );
+  };
+  const controller = createBattleController({
+    canvas,
+    assets,
+    battle,
+    sound,
+    onChange: handleChange,
+    onFinish: showFinalResult,
+  });
+  hud.update(controller.getSnapshot());
+  renderGuidance(battle);
+  return {
+    element,
+    dispose: () => {
+      manual.modal.destroy();
+      controller.destroy();
     },
   };
 }

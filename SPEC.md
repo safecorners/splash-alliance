@@ -103,7 +103,8 @@ splash-alliance/
 │   │   ├── renderer.ts              ← Canvas 2D Y-정렬 아이소메트릭 렌더러, 팀 링, 물줄기/물보라 FX
 │   │   ├── battleController.ts      ← 전투 입력·카메라·연출 순서 및 라이벌 턴 진행 컨트롤러
 │   │   ├── hireScreen.ts            ← 90년대 JA A.I.M. 감성 4인 용병 고용 화면
-│   │   ├── tutorialScreen.ts        ← 4단계 전술 교범 화면 및 전투 중 도움말 모달
+│   │   ├── tutorialFlow.ts          ← 부트 캠프 시나리오와 5단계 진행 상태 머신 (순수 로직)
+│   │   ├── tutorialScreen.ts        ← 실전 훈련장 화면 및 4단계 전술 교범 모달
 │   │   └── hud.ts                   ← 90년대 JA 하단 전술 HUD (아군 2인 초상화, AP, 행동 버튼)
 │   └── viewer/
 │       ├── viewerMain.ts            ← 개발자 전용 뷰어 부트스트랩
@@ -120,6 +121,7 @@ splash-alliance/
 │   ├── ai.test.ts                   ← 라이벌 AI 행동 결정 테스트
 │   ├── spriteRenderer.test.ts       ← 방향 매핑(SW/NW 반전) 및 앵커 계산 테스트
 │   ├── pipeline.test.ts             ← 플러드필 알파, 발 앵커 정렬, 마름모 마스크 테스트
+│   ├── tutorialFlow.test.ts         ← 부트 캠프 배치·5단계 진행·진행 불가 방지 테스트
 │   ├── tutorialScreen.test.ts       ← 전술 교범 4단계 규칙·수치·단축키 테스트
 │   ├── manifest.test.ts             ← 매니페스트 스키마 및 활성 PNG 무결성 테스트
 │   └── buildIsolation.test.ts       ← dist/에서 viewer.html·candidates/ 제외 확인 테스트
@@ -219,7 +221,8 @@ splash-alliance/
 
 ### 1. 게임 루프 및 화면 구성
 - **타이틀 화면:** 90년대 패키지 게임 감성의 레트로 픽셀 오버레이("SPLASH ALLIANCE — WATERPARK MERCENARY SKIRMISH")와 `[ HIRE SQUAD ]`, `[ HOW TO PLAY ]` 버튼.
-- **전술 교범 (`src/game/tutorialScreen.ts`):** 드래프트, AP·이동, 엄폐·명중률, 조작을 2×2 카드 한 화면에 정리한다. 타이틀의 `[ HOW TO PLAY ]`에서는 독립 화면으로, 전투 상단 바의 `[ ? HELP ]`에서는 모달로 연다. 모달이 열린 동안 전투 단축키는 멈추고 `Esc`, `[ CLOSE ]`, 배경 클릭으로 닫는다. 진행 중인 라이벌 행동은 멈추지 않으며, 그 사이 승패가 나면 모달을 닫고 결과를 표시한다.
+- **실전 훈련장 (`BOOT CAMP`):** 타이틀의 `[ HOW TO PLAY ]`에서 진입한다. REX·KAI 대 VIX·BRUNO 고정 배치의 실제 전투 엔진 위에서 이동 → 웅크리기 → 아군 전환 → 사격 → `WATCH`/`INTERRUPT!` 5단계를 교관 통신 배너와 전장 목표 표시로 안내한다. 진행 규칙은 `src/game/tutorialFlow.ts`의 순수 함수가 맡고, AP 고갈·순서 이탈·조기 승패에서도 진행이 막히지 않는다. 완료 후 `[ HIRE SQUAD ]`, `[ CONTINUE SKIRMISH ]`, `[ REPLAY ]`를 제공한다.
+- **전술 교범 (`src/game/tutorialScreen.ts`):** 드래프트, AP·이동, 엄폐·명중률, 조작을 2×2 카드 한 화면에 정리한다. 전투 상단 바의 `[ ? HELP ]`와 실전 훈련장의 `[ ? MANUAL ]`에서 모달로 연다. 모달이 열린 동안 전투 단축키는 멈추고 `Esc`, `[ CLOSE ]`, 배경 클릭으로 닫는다. 진행 중인 라이벌 행동은 멈추지 않으며, 그 사이 승패가 나면 모달을 닫고 결과를 표시한다.
 - **용병 고용 화면 (`src/game/hireScreen.ts` — 90년대 JA A.I.M. 스타일):**
   - 2×2 전술 터미널 그리드에 4명의 용병 프로필 카드(프레임된 `64×64` 초상화, 콜사인, 물총 타입, 한 줄 소개, 스탯 바 `AP`/`DRY`/`RNG`/`ACC`/`DMG`)를 표시한다.
   - 카드를 클릭해 최대 2명을 `HIRED (YOUR SQUAD)`로 선택(중복 불가)하면 나머지 2명에 자동으로 `RIVAL SQUAD` 배지가 붙는다.

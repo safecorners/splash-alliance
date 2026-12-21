@@ -54,6 +54,7 @@ const TEXT_RISE = 22;
 const TEAM_RING_HALF_HEIGHTS = [9, 10, 11] as const;
 const BAR_OFFSET_Y = 52;
 const WATCH_TAG_GAP = 4;
+const TUTORIAL_MARKER = { pulseMs: 180, unitLift: 70, tileLift: 20, arrowRows: 5 } as const;
 const UNIT_BODY = { halfWidth: 12, height: 44, below: 5 } as const;
 const COLORS = {
   void: '#0b2a33',
@@ -68,6 +69,8 @@ const COLORS = {
   target: '#ff4d5e',
   targetFill: 'rgba(255, 59, 78, 0.32)',
   targetBlocked: '#8a9aa0',
+  objectiveBright: 'rgba(255, 192, 77, 0.6)',
+  objectiveDim: 'rgba(255, 192, 77, 0.35)',
   outline: '#081418',
   panel: '#10191e',
   panelEdge: '#8fa3ab',
@@ -143,6 +146,10 @@ export interface ShotBadge extends GridPoint {
   maxRange: number;
 }
 
+export interface TutorialMarker extends GridPoint {
+  label?: string;
+}
+
 export interface BattleScene {
   state: BattleState;
   now: number;
@@ -155,6 +162,7 @@ export interface BattleScene {
   targets: readonly TargetMark[];
   selectedAllyId: MercId | null;
   badge: ShotBadge | null;
+  tutorialMarker?: TutorialMarker | null;
   textScale: number;
 }
 
@@ -636,6 +644,56 @@ function drawEffects(context: CanvasRenderingContext2D, assets: RendererAssets, 
   }
 }
 
+function isSameTile(first: Readonly<GridPoint>, second: Readonly<GridPoint>): boolean {
+  return first.x === second.x && first.y === second.y;
+}
+
+function drawTutorialRing(
+  context: CanvasRenderingContext2D,
+  marker: Readonly<TutorialMarker>,
+  now: number,
+  origin: ScreenPoint,
+): void {
+  const center = gridToScreen(marker.x, marker.y, origin);
+  const pulse = Math.floor(now / TUTORIAL_MARKER.pulseMs) % 4;
+  const inset = pulse === 3 ? 1 : pulse;
+  fillTile(context, center, pulse % 2 === 0 ? COLORS.objectiveBright : COLORS.objectiveDim);
+  outlineTile(context, center, COLORS.outline, inset - 1);
+  outlineTile(context, center, COLORS.amber, inset);
+  outlineTile(context, center, COLORS.amber, inset + 1);
+  outlineTile(context, center, COLORS.cyan, inset + 3);
+}
+
+function drawTutorialLabel(
+  context: CanvasRenderingContext2D,
+  marker: Readonly<TutorialMarker>,
+  scene: BattleScene,
+  origin: ScreenPoint,
+): void {
+  const { pulseMs, unitLift, tileLift, arrowRows } = TUTORIAL_MARKER;
+  const destination = scene.path?.steps.at(-1);
+  const covered = [destination, scene.badge].some((point) => point && isSameTile(point, marker));
+  if (!marker.label || covered) {
+    return;
+  }
+  const center = gridToScreen(marker.x, marker.y, origin);
+  const occupant = scene.state.units.find((unit) => !unit.soaked && isSameTile(unit, marker));
+  const watchHeight = occupant && getWatchTag(scene.state, occupant.id) ? measurePixelText('WATCH', scene.textScale).height : 0;
+  const bob = Math.floor(scene.now / (pulseMs * 2)) % 2;
+  const tip = center.y - (occupant ? unitLift - 10 + watchHeight : tileLift) - bob * 2;
+  const { width, height } = measurePixelText(marker.label, scene.textScale);
+  const left = Math.round(clamp(center.x - width / 2, 8, VIEW_WIDTH - width - 8));
+  const top = Math.max(8, tip - arrowRows - 6 - height);
+  context.fillStyle = COLORS.outline;
+  context.fillRect(left - 6, top - 5, width + 12, height + 10);
+  context.fillStyle = COLORS.amber;
+  context.fillRect(left - 5, top - 4, width + 10, height + 8);
+  for (let row = 0; row < arrowRows; row += 1) {
+    context.fillRect(center.x - arrowRows + row, top + height + 4 + row, (arrowRows - row) * 2, 1);
+  }
+  drawPixelText(context, marker.label, left, top, { color: COLORS.outline, scale: scene.textScale });
+}
+
 export function describeShotBadge(badge: Readonly<ShotBadge>): { headline: string; lines: string[] } {
   const { preview, maxRange } = badge;
   return {
@@ -706,6 +764,9 @@ export function renderBattle(context: CanvasRenderingContext2D, assets: Renderer
   drawPoolEdges(context, scene.state, origin);
   drawGround(context, assets, scene, origin);
   drawTileHints(context, scene, origin);
+  if (scene.tutorialMarker) {
+    drawTutorialRing(context, scene.tutorialMarker, scene.now, origin);
+  }
   drawUnitMarkers(context, scene, posedUnits);
   drawSortedSprites(context, assets, scene, posedUnits, origin);
   drawDrynessBars(context, posedUnits);
@@ -715,6 +776,9 @@ export function renderBattle(context: CanvasRenderingContext2D, assets: Renderer
   }
   if (scene.badge) {
     drawFireLine(context, scene, scene.badge, origin);
+  }
+  if (scene.tutorialMarker) {
+    drawTutorialLabel(context, scene.tutorialMarker, scene, origin);
   }
   drawEffects(context, assets, scene, origin);
   if (scene.path) {

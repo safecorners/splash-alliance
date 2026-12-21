@@ -15,7 +15,7 @@ import { createBattleHud, createResultOverlay, createRivalStrip } from './game/h
 import type { SquadDraft } from './game/roster';
 import { getSharedSoundEngine, type SoundEngine } from './game/sound';
 import { createBattleState, type BattleState } from './game/state';
-import { createTutorialModal, createTutorialScreen } from './game/tutorialScreen';
+import { createFieldManual, createInteractiveTutorialScreen, setSectionsInert } from './game/tutorialScreen';
 
 type Screen =
   | { name: 'title' }
@@ -162,10 +162,7 @@ function createBattleScreen(
     rivalStrip.update(snapshot);
   };
   const sfxToggle = createSoundToggle(sound);
-  const helpButton = createButton('command-button', '[ ? HELP ]', () => {
-    sound.play('uiClick');
-    openHelp();
-  });
+  const helpButton = createButton('command-button', '[ ? HELP ]', () => help.open());
   helpButton.setAttribute('aria-haspopup', 'dialog');
   helpButton.addEventListener('mousedown', (event) => event.preventDefault());
   const header = createElement('header', { className: 'terminal-bar battle-header bevel' }, [
@@ -182,25 +179,10 @@ function createBattleScreen(
     ]),
   ]);
   const sections = [header, createElement('div', { className: 'battle-stage' }, [canvas]), hud.element];
-  const setSectionsInert = (inert: boolean): void => sections.forEach((section) => (section.inert = inert));
-  let focusBeforeHelp: HTMLElement | null = null;
-  const help = createTutorialModal({
-    onClose: () => {
-      sound.play('uiClick');
-      setSectionsInert(false);
-      controller.setInputPaused(false);
-      focusBeforeHelp?.focus();
-    },
-  });
-  const openHelp = (): void => {
-    focusBeforeHelp = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    controller.setInputPaused(true);
-    setSectionsInert(true);
-    help.open();
-  };
-  const element = createElement('main', { className: 'screen battle-screen' }, [...sections, help.element]);
+  const help = createFieldManual({ sound, sections, getController: () => controller });
+  const element = createElement('main', { className: 'screen battle-screen' }, [...sections, help.modal.element]);
   const showResult = (state: BattleState): void => {
-    help.close();
+    help.modal.close();
     sound.play(state.outcome === 'ally_victory' ? 'victory' : 'defeat');
     const overlay = createResultOverlay({
       assets,
@@ -214,7 +196,7 @@ function createBattleScreen(
         onHireNewSquad();
       },
     });
-    setSectionsInert(true);
+    setSectionsInert(sections, true);
     element.append(overlay);
     overlay.querySelector<HTMLElement>('[role="dialog"]')?.focus();
   };
@@ -231,7 +213,7 @@ function createBattleScreen(
     element,
     dispose: () => {
       sfxToggle.dispose();
-      help.destroy();
+      help.modal.destroy();
       controller.destroy();
     },
   };
@@ -253,19 +235,20 @@ function createScreen(
       );
     case 'tutorial': {
       const sfxToggle = createSoundToggle(sound);
+      const bootCamp = createInteractiveTutorialScreen({
+        assets,
+        sound,
+        extraHeaderActions: [sfxToggle.element],
+        onTitle: () => navigate({ name: 'title' }),
+        onHire: () => navigate({ name: 'hire' }),
+        onRestart: () => navigate({ name: 'tutorial' }),
+      });
       return {
-        element: createTutorialScreen({
-          extraHeaderActions: [sfxToggle.element],
-          onBack: () => {
-            sound.play('uiClick');
-            navigate({ name: 'title' });
-          },
-          onHire: () => {
-            sound.play('uiClick');
-            navigate({ name: 'hire' });
-          },
-        }),
-        dispose: sfxToggle.dispose,
+        element: bootCamp.element,
+        dispose: () => {
+          sfxToggle.dispose();
+          bootCamp.dispose();
+        },
       };
     }
     case 'hire': {

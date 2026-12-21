@@ -224,7 +224,7 @@ export function getResultTitle(outcome: FinishedOutcome): string {
   return RESULT_TITLES[outcome];
 }
 
-function createFramedPortrait(assets: PortraitAssets, mercId: MercId, size: number): HTMLElement {
+export function createFramedPortrait(assets: PortraitAssets, mercId: MercId, size: number): HTMLElement {
   return createElement('span', { className: 'portrait-frame' }, [
     createPortrait(assets.manifest, assets.baseUrl, getMercProfile(mercId), size),
   ]);
@@ -348,9 +348,10 @@ function createStatusPanel(): HudPanel {
   };
 }
 
-function createCommandButton(hint: string, tooltip: string, onClick: () => void): CommandButton {
+function createCommandButton(id: keyof CommandStates, hint: string, tooltip: string, onClick: () => void): CommandButton {
   const label = createElement('span', { className: 'command-label' });
   const element = createButton('command-button hud-command', '', onClick);
+  element.dataset.command = id;
   element.title = tooltip;
   element.append(label, createElement('span', { className: 'command-hint', text: hint }));
   return {
@@ -363,12 +364,12 @@ function createCommandButton(hint: string, tooltip: string, onClick: () => void)
 }
 
 function createCommandPanel(getController: () => BattleController): HudPanel {
-  const move = createCommandButton('Esc', '이동 모드 (Esc)', () => getController().setMode('move'));
-  const shoot = createCommandButton('우클릭', '조준 모드 (우클릭): 라이벌을 클릭해 사격', () =>
+  const move = createCommandButton('move', 'Esc', '이동 모드 (Esc)', () => getController().setMode('move'));
+  const shoot = createCommandButton('shoot', '우클릭', '조준 모드 (우클릭): 라이벌을 클릭해 사격', () =>
     getController().setMode('shoot'),
   );
-  const stance = createCommandButton('C', '자세 전환 (C)', () => getController().toggleStance());
-  const endTurn = createCommandButton('Space', '턴 종료 (Space)', () => getController().endPlayerTurn());
+  const stance = createCommandButton('stance', 'C', '자세 전환 (C)', () => getController().toggleStance());
+  const endTurn = createCommandButton('endTurn', 'Space', '턴 종료 (Space)', () => getController().endPlayerTurn());
   const modePill = createElement('span', { className: 'mode-pill' });
   modePill.setAttribute('role', 'status');
   const modeRow = createElement('p', { className: 'mode-row' }, [

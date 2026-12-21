@@ -330,3 +330,35 @@ describe('재기드 얼라이언스식 전투 조작', () => {
     expect(controller.getSnapshot().busy).toBe(false);
   });
 });
+
+describe('훈련 목표 표시와 난수 주입', () => {
+  it('일반 전투는 표시가 없고, 훈련 표시는 라이벌 턴 동안 숨는다', () => {
+    start();
+    expect(lastScene().tutorialMarker).toBeNull();
+    const marker = { x: 4, y: 9, label: 'GOAL' };
+    controller.setTutorialMarker(marker);
+    advance(16);
+    expect(lastScene().tutorialMarker).toEqual(marker);
+    controller.endPlayerTurn();
+    advance(16);
+    expect(lastScene().tutorialMarker).toBeNull();
+  });
+
+  it('주입한 난수로 사격 결과를 결정한다', async () => {
+    const base = createBattleState(buildSquadDraft(['merc_rex', 'merc_vix'], MERC_IDS, PICK_FIRST_RIVALS));
+    const battle = {
+      ...base,
+      units: base.units.map((unit) => (unit.id === 'merc_kai' ? { ...unit, x: 4, y: 8, ap: 0 } : unit)),
+    };
+    controller = createBattleController({
+      canvas: canvas as unknown as HTMLCanvasElement,
+      assets: { manifest: {} as AssetManifest, images: new Map() },
+      battle,
+      rng: () => 0.999,
+    });
+    advance(1200);
+    click({ x: 4, y: 8 });
+    await advanceUntil(() => hasText('MISS!'));
+    expect(readUnit('merc_kai').dryness).toBe(85);
+  });
+});
