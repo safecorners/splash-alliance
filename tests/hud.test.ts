@@ -3,6 +3,8 @@ import type { MercId } from '../src/assets/manifest';
 import {
   calculateAccuracy,
   describeCommands,
+  describeMode,
+  describeRivalChip,
   describeTurnBanner,
   findMvp,
   getResultTitle,
@@ -74,6 +76,35 @@ describe('매치 통계', () => {
   it('승패에 맞는 임무 결과 제목을 반환한다', () => {
     expect(getResultTitle('ally_victory')).toBe('MISSION COMPLETE! (RIVAL SQUAD SOAKED)');
     expect(getResultTitle('rival_victory')).toBe('SQUAD SOAKED! (MISSION FAILED)');
+  });
+});
+
+describe('라이벌 빠른 조준 칩과 모드 표시', () => {
+  it('활성 용병 기준으로 명중률과 차단 사유를 요약한다', () => {
+    const battle = createBattle();
+    expect(describeRivalChip(battle, 'merc_kai')).toEqual({
+      callsign: 'KAI',
+      drynessPercent: 100,
+      status: 'FAR',
+      tone: 'blocked',
+      hidden: false,
+    });
+    const near = patchUnit(battle, 'merc_kai', { x: 4, y: 9 });
+    expect(describeRivalChip(near, 'merc_kai')).toMatchObject({ status: 'HIT 85%', tone: 'ready' });
+    const tired = patchUnit(near, 'merc_rex', { ap: 1 });
+    expect(describeRivalChip(tired, 'merc_kai')).toMatchObject({ status: 'NO AP', tone: 'blocked' });
+  });
+
+  it('라이벌 턴에는 대기 표시로 바꾸고 젖은 라이벌은 숨긴다', () => {
+    const battle = createBattle();
+    expect(describeRivalChip(endTurn(battle).state, 'merc_kai')).toMatchObject({ status: '--', tone: 'waiting' });
+    const soaked = patchUnit(battle, 'merc_kai', { soaked: true, dryness: 0 });
+    expect(describeRivalChip(soaked, 'merc_kai')).toMatchObject({ hidden: true, drynessPercent: 0 });
+  });
+
+  it('현재 커서 모드를 명확한 이름으로 표시한다', () => {
+    expect(describeMode('move')).toBe('[ MOVE MODE ]');
+    expect(describeMode('shoot')).toBe('[ AIM MODE ]');
   });
 });
 

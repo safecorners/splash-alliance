@@ -5,8 +5,13 @@ import { gridToScreen, MAP_SIZE, screenToGrid, TILE_H, TILE_W } from '../src/gam
 import {
   clampCameraCenter,
   clientToLogical,
+  describeMoveCost,
+  describePathSteps,
   describeShotBadge,
   getCameraOrigin,
+  getChestPoint,
+  getFireLine,
+  getMuzzlePoint,
   getUnitPose,
   pickUnitAt,
   VIEW_HEIGHT,
@@ -87,6 +92,30 @@ describe('유닛 포즈', () => {
   });
 });
 
+describe('전술 미리보기', () => {
+  it('사선은 라이벌을 향한 총구에서 라이벌 가슴까지 이어진다', () => {
+    const attacker = requireUnitAt(createState(), 0);
+    const target = { x: attacker.x + 3, y: attacker.y };
+    expect(getFireLine(attacker, target)).toEqual({ from: getMuzzlePoint(attacker, 'SE'), to: getChestPoint(target) });
+  });
+
+  it('경로의 물 타일 2 AP를 구분하고 이동 후 남는 AP를 표시한다', () => {
+    const { map } = createState();
+    const path = {
+      steps: [
+        { x: 4, y: 8 },
+        { x: 4, y: 7 },
+      ],
+      apCost: 3,
+    };
+    expect(describePathSteps(map, path)).toEqual([
+      { x: 4, y: 8, apCost: 1, water: false },
+      { x: 4, y: 7, apCost: 2, water: true },
+    ]);
+    expect(describeMoveCost(path.apCost, 8)).toBe('3 AP / 5 LEFT');
+  });
+});
+
 describe('전술 배지와 픽셀 글꼴', () => {
   it('사격 가능 여부에 따라 명중률 또는 차단 사유를 표시한다', () => {
     const state = createState();
@@ -104,7 +133,7 @@ describe('전술 배지와 픽셀 글꼴', () => {
   it('전투 문구를 정수 좌표의 픽셀로 그린다', () => {
     const rectangles: number[][] = [];
     const context = { fillStyle: '', fillRect: (...rectangle: number[]) => rectangles.push(rectangle) };
-    for (const text of ['SPLASH -38', 'MISS!', 'SOAKED!']) {
+    for (const text of ['SPLASH -38', 'MISS!', 'SOAKED!', 'NO LINE OF SIGHT!', '2 AP / 6 LEFT']) {
       drawPixelText(context, text, 10.4, 20.6, { color: '#ffffff', scale: 2 });
     }
     expect(rectangles.length).toBeGreaterThan(0);

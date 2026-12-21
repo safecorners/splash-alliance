@@ -30,9 +30,10 @@ import {
   type ScreenBounds,
   type ScreenPoint,
 } from './iso';
+import { getMoveCost, getTileAt, type TacticalMap } from './mapData';
 import type { GridPath, ReachableTile } from './pathfinding';
 import { getMercProfile } from './roster';
-import type { BattleState, BattleUnit } from './state';
+import { getActiveUnit, type BattleState, type BattleUnit } from './state';
 
 export const VIEW_WIDTH = 640;
 export const VIEW_HEIGHT = 360;
@@ -42,6 +43,10 @@ const HALF_TILE_H = TILE_H / 2;
 const WORLD_MARGIN = { side: 16, top: 84, bottom: 28 } as const;
 const POOL_EDGE_DEPTH = 10;
 const PREVIEW_PATH_DOT = 4;
+const CHEST_OFFSET_Y = -24;
+const RETICLE_FRAME = { halfWidth: 18, height: 54, below: 8, arm: 8 } as const;
+const RETICLE_FLASH_SPREAD = 16;
+const FIRE_LINE = { step: 2, dash: 8, gap: 6, marchMs: 45 } as const;
 const WATER_FPS = 3;
 const SPLASH_FPS = 12;
 const STREAM_ARC = 0.08;
@@ -57,6 +62,8 @@ const COLORS = {
   reachableEdge: '#7dffc0',
   hover: '#ffffff',
   path: '#fff27a',
+  waterPath: '#5cecff',
+  lineBlocked: '#e0525c',
   target: '#ff4d5e',
   targetFill: 'rgba(255, 59, 78, 0.32)',
   targetBlocked: '#8a9aa0',
@@ -104,10 +111,29 @@ export interface UnitPose extends GridPoint {
 export type BattleEffect =
   | { kind: 'stream'; from: ScreenPoint; to: ScreenPoint; startedAt: number; durationMs: number; travelMs: number }
   | { kind: 'splash'; at: ScreenPoint; startedAt: number; durationMs: number }
-  | { kind: 'text'; at: ScreenPoint; text: string; color: string; startedAt: number; durationMs: number };
+  | { kind: 'reticle'; at: ScreenPoint; blocked: boolean; startedAt: number; durationMs: number }
+  | {
+      kind: 'text';
+      at: ScreenPoint;
+      text: string;
+      color: string;
+      startedAt: number;
+      durationMs: number;
+      notice?: boolean;
+    };
 
 export interface TargetMark extends GridPoint {
   canShoot: boolean;
+}
+
+export interface PathStep extends GridPoint {
+  apCost: number;
+  water: boolean;
+}
+
+export interface FireLine {
+  from: ScreenPoint;
+  to: ScreenPoint;
 }
 
 export interface ShotBadge extends GridPoint {
@@ -191,6 +217,29 @@ export function getMuzzlePoint(unit: Readonly<GridPoint>, facing: Direction): Sc
   const foot = gridToScreen(unit.x, unit.y);
   const offset = MUZZLE_OFFSETS[facing];
   return { x: foot.x + offset.x, y: foot.y + offset.y };
+}
+
+export function getChestPoint(unit: Readonly<GridPoint>): ScreenPoint {
+  const foot = gridToScreen(unit.x, unit.y);
+  return { x: foot.x, y: foot.y + CHEST_OFFSET_Y };
+}
+
+export function getFireLine(attacker: Readonly<BattleUnit>, target: Readonly<GridPoint>): FireLine {
+  const facing = getFacingDirection(attacker, target) ?? attacker.facing;
+  return { from: getMuzzlePoint(attacker, facing), to: getChestPoint(target) };
+}
+
+export function describePathSteps(map: TacticalMap, path: Readonly<GridPath>): PathStep[] {
+  return path.steps.map(({ x, y }) => ({
+    x,
+    y,
+    apCost: getMoveCost(map, x, y),
+    water: getTileAt(map, x, y) === 'tile_water',
+  }));
+}
+
+export function describeMoveCost(apCost: number, availableAp: number): string {
+  return `${apCost} AP / ${availableAp - apCost} LEFT`;
 }
 
 export function pickUnitAt(
@@ -300,11 +349,14 @@ function drawTileHints(context: CanvasRenderingContext2D, scene: BattleScene, or
     const center = gridToScreen(scene.hoverTile.x, scene.hoverTile.y, origin);
     outlineTile(context, center, scene.path ? COLORS.reachableEdge : COLORS.hover);
   }
-  for (const step of scene.path?.steps ?? []) {
+}
+
+function drawPathSteps(context: CanvasRenderingContext2D, map: TacticalMap, path: GridPath, origin: ScreenPoint): void {
+  for (const step of describePathSteps(map, path)) {
     const center = gridToScreen(step.x, step.y, origin);
     context.fillStyle = COLORS.outline;
     context.fillRect(center.x - PREVIEW_PATH_DOT - 1, center.y - PREVIEW_PATH_DOT / 2 - 1, PREVIEW_PATH_DOT * 2 + 2, PREVIEW_PATH_DOT + 2);
-    context.fillStyle = COLORS.path;
+    context.fillStyle = step.water ? COLORS.waterPath : COLORS.path;
     context.fillRect(center.x - PREVIEW_PATH_DOT, center.y - PREVIEW_PATH_DOT / 2, PREVIEW_PATH_DOT * 2, PREVIEW_PATH_DOT);
   }
 }
@@ -425,10 +477,133 @@ function drawStream(
   }
 }
 
+function drawReticleCorners(
+  context: CanvasRenderingContext2D,
+  foot: Readonly<ScreenPoint>,
+  spread: number,
+  color: string,
+): void {
+  const { halfWidth, height, below, arm } = RETICLE_FRAME;
+  const left = Math.round(foot.x - halfWidth - spread);
+  const right = Math.round(foot.x + halfWidth + spread);
+  const top = Math.round(foot.y - height - spread);
+  const bottom = Math.round(foot.y + below + spread);
+  for (const [padding, fill] of [
+    [1, COLORS.outline],
+    [0, color],
+  ] as const) {
+    context.fillStyle = fill;
+    for (const x of [left, right - arm]) {
+      context.fillRect(x - padding, top - padding, arm + padding * 2, 2 + padding * 2);
+      context.fillRect(x - padding, bottom - 2 - padding, arm + padding * 2, 2 + padding * 2);
+    }
+    for (const x of [left, right - 2]) {
+      context.fillRect(x - padding, top - padding, 2 + padding * 2, arm + padding * 2);
+      context.fillRect(x - padding, bottom - arm - padding, 2 + padding * 2, arm + padding * 2);
+    }
+  }
+}
+
+function drawBlockedMark(context: CanvasRenderingContext2D, center: Readonly<ScreenPoint>, reach: number): void {
+  const x = Math.round(center.x);
+  const y = Math.round(center.y);
+  for (const [padding, fill] of [
+    [1, COLORS.outline],
+    [0, COLORS.target],
+  ] as const) {
+    context.fillStyle = fill;
+    for (let step = -reach; step <= reach; step += 1) {
+      context.fillRect(x + step - 1 - padding, y + step - 1 - padding, 3 + padding * 2, 2 + padding * 2);
+      context.fillRect(x + step - 1 - padding, y - step - 1 - padding, 3 + padding * 2, 2 + padding * 2);
+    }
+  }
+}
+
+function drawFireLine(context: CanvasRenderingContext2D, scene: BattleScene, badge: ShotBadge, origin: ScreenPoint): void {
+  const { from, to } = getFireLine(getActiveUnit(scene.state), badge);
+  const { canShoot } = badge.preview;
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  const cycle = FIRE_LINE.dash + FIRE_LINE.gap;
+  const march = canShoot ? Math.floor(scene.now / FIRE_LINE.marchMs) : 0;
+  const dots: (ScreenPoint & { color: string })[] = [];
+  for (let travelled = 0; travelled < length; travelled += FIRE_LINE.step) {
+    const phase = (((travelled - march) % cycle) + cycle) % cycle;
+    if (phase < FIRE_LINE.dash) {
+      const liveColor = phase < FIRE_LINE.dash / 2 ? COLORS.cyan : COLORS.amber;
+      dots.push({
+        x: Math.round(origin.x + from.x + ((to.x - from.x) * travelled) / length),
+        y: Math.round(origin.y + from.y + ((to.y - from.y) * travelled) / length),
+        color: canShoot ? liveColor : COLORS.lineBlocked,
+      });
+    }
+  }
+  context.fillStyle = COLORS.outline;
+  dots.forEach(({ x, y }) => context.fillRect(x - 1, y - 1, 4, 4));
+  for (const { x, y, color } of dots) {
+    context.fillStyle = color;
+    context.fillRect(x, y, 2, 2);
+  }
+  const foot = gridToScreen(badge.x, badge.y, origin);
+  const breath = canShoot ? Math.floor(scene.now / 160) % 3 : 0;
+  drawReticleCorners(context, foot, breath, canShoot ? COLORS.amber : COLORS.lineBlocked);
+  if (!canShoot) {
+    drawBlockedMark(context, { x: origin.x + (from.x + to.x) / 2, y: origin.y + (from.y + to.y) / 2 }, 5);
+  }
+}
+
+function drawReticleFlash(
+  context: CanvasRenderingContext2D,
+  effect: Extract<BattleEffect, { kind: 'reticle' }>,
+  elapsed: number,
+  origin: ScreenPoint,
+): void {
+  const foot = { x: origin.x + effect.at.x, y: origin.y + effect.at.y };
+  const spread = RETICLE_FLASH_SPREAD * (1 - clamp((elapsed / effect.durationMs) * 2, 0, 1));
+  const bright = Math.floor(elapsed / 70) % 2 === 0;
+  const flashColor = effect.blocked ? COLORS.target : COLORS.amber;
+  outlineTile(context, foot, flashColor);
+  drawReticleCorners(context, foot, spread, bright ? COLORS.hover : flashColor);
+  if (effect.blocked) {
+    drawBlockedMark(context, { x: foot.x, y: foot.y + CHEST_OFFSET_Y }, 8);
+  }
+}
+
+function isFloatingText(effect: BattleEffect): effect is Extract<BattleEffect, { kind: 'text' }> {
+  return effect.kind === 'text';
+}
+
+function drawFloatingTexts(context: CanvasRenderingContext2D, scene: BattleScene, origin: ScreenPoint): void {
+  for (const effect of scene.effects.filter(isFloatingText)) {
+    const elapsed = scene.now - effect.startedAt;
+    if (elapsed < 0 || elapsed >= effect.durationMs) {
+      continue;
+    }
+    const { width, height } = measurePixelText(effect.text, 2);
+    const rise = TEXT_RISE * clamp((elapsed / effect.durationMs) * 1.5, 0, 1);
+    const left = clamp(origin.x + effect.at.x - width / 2, 6, VIEW_WIDTH - width - 6);
+    const top = Math.max(6, origin.y + effect.at.y - rise);
+    if (effect.notice) {
+      context.fillStyle = effect.color;
+      context.fillRect(Math.round(left) - 5, Math.round(top) - 5, width + 10, height + 10);
+      context.fillStyle = COLORS.panel;
+      context.fillRect(Math.round(left) - 4, Math.round(top) - 4, width + 8, height + 8);
+    }
+    drawPixelText(context, effect.text, left, top, {
+      color: effect.color,
+      outlineColor: COLORS.outline,
+      scale: 2,
+    });
+  }
+}
+
 function drawEffects(context: CanvasRenderingContext2D, assets: RendererAssets, scene: BattleScene, origin: ScreenPoint): void {
   for (const effect of scene.effects) {
     const elapsed = scene.now - effect.startedAt;
-    if (elapsed < 0 || elapsed >= effect.durationMs) {
+    if (effect.kind === 'text' || elapsed < 0 || elapsed >= effect.durationMs) {
+      continue;
+    }
+    if (effect.kind === 'reticle') {
+      drawReticleFlash(context, effect, elapsed, origin);
       continue;
     }
     if (effect.kind === 'stream') {
@@ -436,17 +611,7 @@ function drawEffects(context: CanvasRenderingContext2D, assets: RendererAssets, 
       continue;
     }
     const point = { x: origin.x + effect.at.x, y: origin.y + effect.at.y };
-    if (effect.kind === 'splash') {
-      drawSlot(context, assets, 'fx_splash', point, { elapsedMs: elapsed, fps: SPLASH_FPS, mode: 'clamp' });
-      continue;
-    }
-    const { width } = measurePixelText(effect.text, 2);
-    const rise = TEXT_RISE * clamp((elapsed / effect.durationMs) * 1.5, 0, 1);
-    drawPixelText(context, effect.text, clamp(point.x - width / 2, 4, VIEW_WIDTH - width - 4), Math.max(4, point.y - rise), {
-      color: effect.color,
-      outlineColor: COLORS.outline,
-      scale: 2,
-    });
+    drawSlot(context, assets, 'fx_splash', point, { elapsedMs: elapsed, fps: SPLASH_FPS, mode: 'clamp' });
   }
 }
 
@@ -490,15 +655,21 @@ function drawShotBadge(context: CanvasRenderingContext2D, badge: ShotBadge, orig
   });
 }
 
-function drawMoveCost(context: CanvasRenderingContext2D, path: GridPath, origin: ScreenPoint, scale: number): void {
+function drawMoveCost(
+  context: CanvasRenderingContext2D,
+  path: GridPath,
+  availableAp: number,
+  origin: ScreenPoint,
+  scale: number,
+): void {
   const destination = path.steps.at(-1);
   if (!destination) {
     return;
   }
-  const label = `${path.apCost} AP`;
+  const label = describeMoveCost(path.apCost, availableAp);
   const { width, height } = measurePixelText(label, scale);
   const center = gridToScreen(destination.x, destination.y, origin);
-  drawPixelText(context, label, center.x - width / 2, center.y - height - 6, {
+  drawPixelText(context, label, clamp(center.x - width / 2, 4, VIEW_WIDTH - width - 4), center.y - height - 6, {
     color: COLORS.path,
     outlineColor: COLORS.outline,
     scale,
@@ -517,11 +688,18 @@ export function renderBattle(context: CanvasRenderingContext2D, assets: Renderer
   drawUnitMarkers(context, scene, posedUnits);
   drawSortedSprites(context, assets, scene, posedUnits, origin);
   drawDrynessBars(context, posedUnits);
+  if (scene.path) {
+    drawPathSteps(context, scene.state.map, scene.path, origin);
+  }
+  if (scene.badge) {
+    drawFireLine(context, scene, scene.badge, origin);
+  }
   drawEffects(context, assets, scene, origin);
   if (scene.path) {
-    drawMoveCost(context, scene.path, origin, scene.textScale);
+    drawMoveCost(context, scene.path, getActiveUnit(scene.state).ap, origin, scene.textScale);
   }
   if (scene.badge) {
     drawShotBadge(context, scene.badge, origin, scene.textScale);
   }
+  drawFloatingTexts(context, scene, origin);
 }

@@ -8,10 +8,10 @@ import {
   type SpriteImageMap,
 } from './assets/manifest';
 import { drawSpriteFrame, mercSpriteFor, preparePixelContext, type Direction } from './assets/spriteRenderer';
-import { createBattleController } from './game/battleController';
+import { createBattleController, type BattleSnapshot } from './game/battleController';
 import { createButton, createElement } from './game/domKit';
 import { createHireScreen } from './game/hireScreen';
-import { createBattleHud, createResultOverlay } from './game/hud';
+import { createBattleHud, createResultOverlay, createRivalStrip } from './game/hud';
 import type { SquadDraft } from './game/roster';
 import { createBattleState, type BattleState } from './game/state';
 import { createTutorialModal, createTutorialScreen } from './game/tutorialScreen';
@@ -42,7 +42,7 @@ interface LineupMember {
 const TITLE_CANVAS_WIDTH = 320;
 const TITLE_CANVAS_HEIGHT = 72;
 const TITLE_LINEUP_SPACING = 72;
-const CONTROLS_HINT = 'WASD·방향키·드래그: 시점 이동 / Tab: 아군 전환';
+const CONTROLS_HINT = 'WASD·드래그: 시점 / Tab: 아군 전환';
 
 function createLineupCanvas(
   assets: GameAssets,
@@ -114,13 +114,19 @@ function createBattleScreen(
   const battle = createBattleState(draft);
   const canvas = createElement('canvas', { className: 'battle-canvas' });
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', '워터파크 전장. 타일을 클릭해 이동하고 라이벌을 클릭해 사격한다.');
+  canvas.setAttribute('aria-label', '워터파크 전장. 타일을 클릭해 이동하고 라이벌을 클릭해 사격한다. 우클릭으로 이동과 조준 모드를 전환한다.');
   const hud = createBattleHud({ assets, battle, getController: () => controller });
+  const rivalStrip = createRivalStrip({ battle, getController: () => controller });
+  const updatePanels = (snapshot: BattleSnapshot): void => {
+    hud.update(snapshot);
+    rivalStrip.update(snapshot);
+  };
   const helpButton = createButton('command-button', '[ ? HELP ]', () => openHelp());
   helpButton.setAttribute('aria-haspopup', 'dialog');
   helpButton.addEventListener('mousedown', (event) => event.preventDefault());
   const header = createElement('header', { className: 'terminal-bar battle-header bevel' }, [
     createElement('h1', { className: 'terminal-title', text: 'SPLASH ALLIANCE' }),
+    rivalStrip.element,
     createElement('p', { className: 'controls-hint', text: CONTROLS_HINT }),
     createElement('div', { className: 'battle-actions' }, [
       helpButton,
@@ -151,8 +157,8 @@ function createBattleScreen(
     element.append(overlay);
     overlay.querySelector<HTMLElement>('[role="dialog"]')?.focus();
   };
-  const controller = createBattleController({ canvas, assets, battle, onChange: hud.update, onFinish: showResult });
-  hud.update(controller.getSnapshot());
+  const controller = createBattleController({ canvas, assets, battle, onChange: updatePanels, onFinish: showResult });
+  updatePanels(controller.getSnapshot());
   return {
     element,
     dispose: () => {

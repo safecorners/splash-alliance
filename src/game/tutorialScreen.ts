@@ -107,11 +107,12 @@ export const TUTORIAL_SECTIONS: readonly TutorialSection[] = [
     rules: [
       createRule('mouse', '타일 클릭', '하이라이트된 타일로 이동.'),
       createRule('mouse', '라이벌 클릭', '사격. [ SHOOT ]로 조준하고, 호버하면 명중률·엄폐 표시.'),
+      createRule('mouse', '우클릭', '이동↔조준 모드 전환. 커서 모양으로 현재 모드를 확인.'),
       createRule('key', 'Tab', '아군 전환.'),
       createRule('key', 'C', '웅크리기 / 기립.'),
       createRule('key', 'Space', '턴 종료.'),
       createRule('key', 'Esc', '사격 취소 / 교범 닫기.'),
-      createRule('key', ['WASD', '방향키'], '카메라 이동. 캔버스 드래그로도 가능.'),
+      createRule('key', ['WASD', '방향키'], '카메라 이동. 캔버스 드래그·휠 버튼 드래그로도 가능.'),
     ],
   },
 ];

@@ -1,8 +1,9 @@
 import type { AssetManifest, MercId } from '../assets/manifest';
 import type { BattleController, BattleSnapshot } from './battleController';
-import type { Team } from './combat';
+import { calculateShotPreview, type ShotBlockReason, type Team } from './combat';
 import { createButton, createElement } from './domKit';
 import { createPortrait } from './hireScreen';
+import type { InteractionMode } from './renderer';
 import { getMercProfile } from './roster';
 import {
   getActiveUnit,
@@ -46,6 +47,16 @@ export interface CommandStates {
   endTurn: CommandState;
 }
 
+export type RivalChipTone = 'ready' | 'blocked' | 'waiting';
+
+export interface RivalChipState {
+  callsign: string;
+  drynessPercent: number;
+  status: string;
+  tone: RivalChipTone;
+  hidden: boolean;
+}
+
 export interface SquadSummary extends UnitStats {
   team: Team;
   accuracyPercent: number;
@@ -86,6 +97,16 @@ interface CommandButton {
 const HUD_PORTRAIT_SIZE = 64;
 const MVP_PORTRAIT_SIZE = 128;
 const TEAM_LABELS: Readonly<Record<Team, string>> = { ally: 'YOUR SQUAD', rival: 'RIVAL SQUAD' };
+const MODE_LABELS: Readonly<Record<InteractionMode, string>> = { move: '[ MOVE MODE ]', shoot: '[ AIM MODE ]' };
+const CHIP_BLOCK_LABELS: Readonly<Record<ShotBlockReason, string>> = {
+  attacker_soaked: 'SOAKED',
+  target_soaked: 'SOAKED',
+  same_team: 'FRIENDLY',
+  out_of_range: 'FAR',
+  no_line_of_sight: 'BLOCKED',
+  insufficient_ap: 'NO AP',
+};
+export const MODE_CYCLE_HINT = '우클릭: 이동/조준 전환';
 const RESULT_TITLES: Readonly<Record<FinishedOutcome, string>> = {
   ally_victory: 'MISSION COMPLETE! (RIVAL SQUAD SOAKED)',
   rival_victory: 'SQUAD SOAKED! (MISSION FAILED)',
@@ -111,6 +132,27 @@ export function describeCommands(snapshot: BattleSnapshot): CommandStates {
     stance: { label: `[ ${stanceLabel} (${STANCE_AP_COST} AP) ]`, disabled: locked || unit.ap < STANCE_AP_COST },
     endTurn: { label: '[ END TURN ]', disabled: locked },
   };
+}
+
+export function describeMode(mode: InteractionMode): string {
+  return MODE_LABELS[mode];
+}
+
+export function describeRivalChip(state: BattleState, rivalId: MercId): RivalChipState {
+  const { callsign, maxDryness } = getMercProfile(rivalId);
+  const rival = getUnit(state, rivalId);
+  const base = {
+    callsign,
+    drynessPercent: Math.round(((rival?.dryness ?? 0) / maxDryness) * 100),
+    hidden: !rival || rival.soaked,
+  };
+  if (!rival || state.phase !== 'player' || state.outcome !== 'ongoing') {
+    return { ...base, status: '--', tone: 'waiting' };
+  }
+  const { reason, hitChance } = calculateShotPreview(state.map, getActiveUnit(state), rival);
+  return reason === null
+    ? { ...base, status: `HIT ${hitChance}%`, tone: 'ready' }
+    : { ...base, status: CHIP_BLOCK_LABELS[reason], tone: 'blocked' };
 }
 
 export function describeTurnBanner({ phase, turn }: Pick<BattleState, 'phase' | 'turn'>): string {
@@ -307,21 +349,32 @@ function createCommandButton(hint: string, tooltip: string, onClick: () => void)
 
 function createCommandPanel(getController: () => BattleController): HudPanel {
   const move = createCommandButton('Esc', '이동 모드 (Esc)', () => getController().setMode('move'));
-  const shoot = createCommandButton('라이벌 클릭', '사격 모드: 라이벌을 클릭해 사격', () =>
+  const shoot = createCommandButton('우클릭', '조준 모드 (우클릭): 라이벌을 클릭해 사격', () =>
     getController().setMode('shoot'),
   );
   const stance = createCommandButton('C', '자세 전환 (C)', () => getController().toggleStance());
   const endTurn = createCommandButton('Space', '턴 종료 (Space)', () => getController().endPlayerTurn());
-  const element = createElement(
-    'section',
-    { className: 'hud-panel hud-commands bevel' },
-    [move, shoot, stance, endTurn].map((button) => button.element),
-  );
+  const modePill = createElement('span', { className: 'mode-pill' });
+  modePill.setAttribute('role', 'status');
+  const modeRow = createElement('p', { className: 'mode-row' }, [
+    modePill,
+    createElement('span', { className: 'mode-hint', text: MODE_CYCLE_HINT }),
+  ]);
+  const element = createElement('section', { className: 'hud-panel hud-commands bevel' }, [
+    modeRow,
+    ...[move, shoot, stance, endTurn].map((button) => button.element),
+  ]);
   element.setAttribute('aria-label', '전술 명령');
   return {
     element,
     update: (snapshot) => {
       const commands = describeCommands(snapshot);
+      const modeLabel = describeMode(snapshot.mode);
+      if (modePill.textContent !== modeLabel) {
+        modePill.textContent = modeLabel;
+      }
+      modeRow.dataset.mode = snapshot.mode;
+      modeRow.dataset.locked = String(isCommandLocked(snapshot));
       move.update(commands.move);
       shoot.update(commands.shoot);
       stance.update(commands.stance);
@@ -330,6 +383,51 @@ function createCommandPanel(getController: () => BattleController): HudPanel {
       shoot.element.setAttribute('aria-pressed', String(snapshot.mode === 'shoot'));
     },
   };
+}
+
+function createRivalChip(rivalId: MercId, getController: () => BattleController): HudPanel {
+  const { callsign } = getMercProfile(rivalId);
+  const fill = createElement('span', { className: 'meter-fill' });
+  const status = createElement('span', { className: 'rival-chip-status' });
+  const element = createButton('rival-chip', '', () => getController().focusRival(rivalId));
+  const inspect = (): void => getController().inspectRival(rivalId);
+  const release = (): void => getController().inspectRival(null);
+  element.dataset.mercId = rivalId;
+  element.append(
+    createElement('span', { className: 'rival-chip-name', text: callsign }),
+    createElement('span', { className: 'meter-track' }, [fill]),
+    status,
+  );
+  element.addEventListener('pointerenter', inspect);
+  element.addEventListener('pointerleave', release);
+  element.addEventListener('focus', inspect);
+  element.addEventListener('blur', release);
+  return {
+    element,
+    update: (snapshot) => {
+      const chip = describeRivalChip(snapshot.state, rivalId);
+      element.hidden = chip.hidden;
+      element.disabled = isCommandLocked(snapshot);
+      element.dataset.tone = chip.tone;
+      element.title = `${callsign} 추적: 시점 이동 후 조준 (건조도 ${chip.drynessPercent}%)`;
+      fill.style.width = `${chip.drynessPercent}%`;
+      status.textContent = chip.status;
+    },
+  };
+}
+
+export function createRivalStrip({ battle, getController }: Omit<BattleHudOptions, 'assets'>): HudPanel {
+  const chips = battle.units
+    .filter((unit) => unit.team === 'rival')
+    .map((unit) => createRivalChip(unit.id, getController));
+  const element = createElement('div', { className: 'rival-strip' }, [
+    createElement('span', { className: 'rival-strip-label', text: 'TARGETS' }),
+    ...chips.map((chip) => chip.element),
+  ]);
+  element.setAttribute('role', 'group');
+  element.setAttribute('aria-label', '라이벌 빠른 조준');
+  element.addEventListener('mousedown', (event) => event.preventDefault());
+  return { element, update: (snapshot) => chips.forEach((chip) => chip.update(snapshot)) };
 }
 
 export function createBattleHud(options: BattleHudOptions): HudPanel {

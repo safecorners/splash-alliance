@@ -61,7 +61,7 @@ describe('전술 교범 콘텐츠', () => {
   });
 
   it('마우스 조작과 모든 단축키를 설명한다', () => {
-    expectPhrases('controls', ['타일 클릭', '라이벌 클릭', '[ SHOOT ]', '명중률·엄폐', '캔버스 드래그']);
+    expectPhrases('controls', ['타일 클릭', '라이벌 클릭', '[ SHOOT ]', '명중률·엄폐', '우클릭 이동↔조준 모드 전환', '캔버스 드래그']);
     const keys = TUTORIAL_SECTIONS.flatMap(({ rules }) => rules)
       .flatMap(({ badges }) => badges)
       .filter(({ kind }) => kind === 'key')

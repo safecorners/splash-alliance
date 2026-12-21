@@ -337,6 +337,67 @@ button:focus-visible {
   text-align: right;
 }
 
+.rival-strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.rival-strip-label {
+  color: var(--crimson);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rival-chip {
+  display: grid;
+  grid-template-columns: 48px 36px 62px;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border: 2px solid var(--crimson);
+  border-radius: 0;
+  background: var(--crimson-dark);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rival-chip[hidden] {
+  display: none;
+}
+
+.rival-chip:hover:not(:disabled) {
+  border-color: var(--amber);
+  background: #7a2a22;
+}
+
+.rival-chip:disabled {
+  border-color: var(--metal-light);
+  background: var(--metal-dark);
+  color: var(--ink-dim);
+  cursor: not-allowed;
+}
+
+.rival-chip .meter-fill {
+  background: var(--crimson);
+}
+
+.rival-chip-status {
+  color: #ffc4b8;
+  text-align: right;
+}
+
+.rival-chip[data-tone='ready']:not(:disabled) .rival-chip-status {
+  color: #ffd27a;
+}
+
+.rival-chip:disabled .rival-chip-status {
+  color: inherit;
+}
+
 .battle-stage {
   display: grid;
   place-items: center;
@@ -535,6 +596,37 @@ button:focus-visible {
   display: grid;
   grid-template-columns: repeat(2, 164px);
   gap: 6px;
+}
+
+.mode-row {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.mode-pill {
+  padding: 0 8px;
+  background: #0c5a3a;
+  color: #7dffc0;
+  font-weight: 700;
+}
+
+.mode-row[data-mode='shoot'] .mode-pill {
+  background: #7a1d14;
+  color: #ffc04d;
+}
+
+.mode-row[data-locked='true'] .mode-pill {
+  background: var(--metal-shadow);
+  color: var(--ink-dim);
+}
+
+.mode-hint {
+  color: var(--ink);
 }
 
 .hud-command {
@@ -793,6 +885,10 @@ button:focus-visible {
 }
 
 @media (max-width: 1150px) {
+  .controls-hint {
+    display: none;
+  }
+
   .battle-hud {
     grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) auto;
   }

@@ -1,12 +1,15 @@
 import type { MercId } from '../assets/manifest';
 import { chooseNextRivalAction, type RivalAction } from './ai';
 import { calculateShotPreview } from './combat';
+import { getCursorCss, resolveBattleCursor, type CursorHover } from './cursors';
 import { getFacingDirection, gridToScreen, isInsideGrid, screenToGrid, type GridPoint, type ScreenPoint } from './iso';
+import { describeApShortage, describeMoveDenial, describeShotDenial, NO_TARGET_NOTICE } from './notices';
 import { findPath, type ReachableTile } from './pathfinding';
 import {
   clampCameraCenter,
   clientToLogical,
   getCameraOrigin,
+  getChestPoint,
   getMuzzlePoint,
   getUnitPose,
   pickUnitAt,
@@ -45,11 +48,13 @@ const SPLASH_MS = 340;
 const TEXT_MS = 1100;
 const CAMERA_EASE_MS = 140;
 const CAMERA_PAN_PER_MS = 0.32;
-const DRAG_THRESHOLD = 5;
+const RETICLE_MS = 420;
+const DRAG_THRESHOLD = 7;
 const LARGE_CANVAS_WIDTH = 900;
-const CHEST_OFFSET_Y = -24;
+const UNIT_NOTICE_OFFSET_Y = -92;
+const GROUND_NOTICE_OFFSET_Y = -26;
 const MISS_OVERSHOOT = 0.7;
-const TEXT_COLORS = { hit: '#5cecff', miss: '#ffffff', soaked: '#ffc04d' } as const;
+const TEXT_COLORS = { hit: '#5cecff', miss: '#ffffff', soaked: '#ffc04d', denied: '#ff7a6b' } as const;
 const PAN_KEYS: Readonly<Record<string, ScreenPoint>> = {
   KeyW: { x: 0, y: -1 },
   ArrowUp: { x: 0, y: -1 },
@@ -80,6 +85,9 @@ export interface BattleController {
   selectAlly(unitId: MercId): void;
   cycleAlly(): void;
   setMode(mode: InteractionMode): void;
+  cycleMode(): void;
+  inspectRival(unitId: MercId | null): void;
+  focusRival(unitId: MercId): void;
   toggleStance(): void;
   endPlayerTurn(): void;
   setInputPaused(paused: boolean): void;
@@ -87,6 +95,7 @@ export interface BattleController {
 }
 
 interface PointerDrag {
+  button: number;
   start: ScreenPoint;
   last: ScreenPoint;
   moved: boolean;
@@ -119,6 +128,9 @@ export function createBattleController(options: BattleControllerOptions): Battle
   let waiters: { dueAt: number; resume: () => void }[] = [];
   let pointer: ScreenPoint | null = null;
   let drag: PointerDrag | null = null;
+  let inspectedRivalId: MercId | null = null;
+  let lockedRivalId: MercId | null = null;
+  let cursorCss = '';
   let reachableCache: { state: BattleState; tiles: ReachableTile[] } | null = null;
   let cameraCenter = clampCameraCenter(gridToScreen(getActiveUnit(state).x, getActiveUnit(state).y));
   let cameraFocus: (() => ScreenPoint) | null = null;
@@ -177,7 +189,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
     const { hit, damageDealt, targetSoaked } = result.resolution;
     const facing = getFacingDirection(attacker, target) ?? attacker.facing;
     const targetFoot = gridToScreen(target.x, target.y);
-    const chest = { x: targetFoot.x, y: targetFoot.y + CHEST_OFFSET_Y };
+    const chest = getChestPoint(target);
     const away = { x: Math.sign(target.x - attacker.x), y: Math.sign(target.y - attacker.y) };
     const impact = hit
       ? chest
@@ -275,6 +287,8 @@ export function createBattleController(options: BattleControllerOptions): Battle
       return;
     }
     busy = true;
+    inspectedRivalId = null;
+    lockedRivalId = null;
     notify();
     try {
       await sequence();
@@ -295,8 +309,65 @@ export function createBattleController(options: BattleControllerOptions): Battle
   const setMode = (next: InteractionMode): void => {
     if (canCommand() && mode !== next) {
       mode = next;
+      lockedRivalId = null;
       notify();
     }
+  };
+
+  const pushNotice = (at: ScreenPoint, text: string): void => {
+    effects = effects.filter((effect) => effect.kind !== 'text' || !effect.notice);
+    effects.push({ kind: 'text', at, text, color: TEXT_COLORS.denied, startedAt: now, durationMs: TEXT_MS, notice: true });
+  };
+
+  const pushReticle = (target: Readonly<GridPoint>, blocked: boolean): void => {
+    effects = effects.filter((effect) => effect.kind !== 'reticle');
+    effects.push({ kind: 'reticle', at: gridToScreen(target.x, target.y), blocked, startedAt: now, durationMs: RETICLE_MS });
+  };
+
+  const pushUnitNotice = (unit: Readonly<GridPoint>, text: string): void => {
+    const foot = gridToScreen(unit.x, unit.y);
+    pushNotice({ x: foot.x, y: foot.y + UNIT_NOTICE_OFFSET_Y }, text);
+  };
+
+  const canAffordShot = (): boolean => {
+    const active = getActiveUnit(state);
+    return active.ap >= getMercProfile(active.id).shootAp;
+  };
+
+  const cycleMode = (): void => {
+    if (!canCommand()) {
+      return;
+    }
+    setMode(mode === 'move' ? 'shoot' : 'move');
+    if (mode === 'shoot' && !canAffordShot()) {
+      const active = getActiveUnit(state);
+      pushUnitNotice(active, describeApShortage(getMercProfile(active.id).shootAp));
+    }
+  };
+
+  const engageRival = (rival: Readonly<BattleUnit>): void => {
+    const preview = calculateShotPreview(state.map, getActiveUnit(state), rival);
+    pushReticle(rival, !preview.canShoot);
+    if (preview.reason === null) {
+      void runExclusive(() => animateShot(state.activeUnitId, rival.id));
+    } else {
+      pushUnitNotice(rival, describeShotDenial(preview.reason, preview));
+    }
+  };
+
+  const inspectRival = (unitId: MercId | null): void => {
+    inspectedRivalId = unitId;
+  };
+
+  const focusRival = (unitId: MercId): void => {
+    const rival = getUnit(state, unitId);
+    if (!canCommand() || !rival || rival.team !== 'rival' || rival.soaked) {
+      return;
+    }
+    setMode('shoot');
+    lockedRivalId = unitId;
+    focusOnUnit(unitId);
+    pushReticle(rival, !calculateShotPreview(state.map, getActiveUnit(state), rival).canShoot);
   };
 
   const chooseAlly = (unitId: MercId): void => {
@@ -306,6 +377,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
     const result = selectAlly(state, unitId);
     if (result.ok) {
       mode = 'move';
+      lockedRivalId = null;
       focusOnUnit(unitId);
       commit(result.state);
     }
@@ -355,6 +427,26 @@ export function createBattleController(options: BattleControllerOptions): Battle
     return reachableCache.tiles;
   };
 
+  const isReachable = (tile: Readonly<GridPoint> | null): tile is GridPoint =>
+    tile !== null && getReachable().some(({ x, y }) => x === tile.x && y === tile.y);
+
+  const getFocusedRival = (hovered: Readonly<BattleUnit> | null): Readonly<BattleUnit> | null => {
+    if (hovered) {
+      return hovered.team === 'rival' ? hovered : null;
+    }
+    const focusedId = inspectedRivalId ?? lockedRivalId;
+    const rival = focusedId ? getUnit(state, focusedId) : null;
+    return rival && !rival.soaked ? rival : null;
+  };
+
+  const refuseGroundClick = (point: Readonly<ScreenPoint>, tile: Readonly<GridPoint> | null): void => {
+    const origin = getCameraOrigin(cameraCenter);
+    pushNotice(
+      { x: point.x - origin.x, y: point.y - origin.y + GROUND_NOTICE_OFFSET_Y },
+      mode === 'shoot' ? NO_TARGET_NOTICE : describeMoveDenial(state, tile),
+    );
+  };
+
   const handleClick = (): void => {
     if (!canCommand()) {
       return;
@@ -363,9 +455,36 @@ export function createBattleController(options: BattleControllerOptions): Battle
     if (unit?.team === 'ally') {
       chooseAlly(unit.id);
     } else if (unit) {
-      void runExclusive(() => animateShot(state.activeUnitId, unit.id));
-    } else if (mode === 'move' && tile && getReachable().some(({ x, y }) => x === tile.x && y === tile.y)) {
+      engageRival(unit);
+    } else if (mode === 'move' && isReachable(tile)) {
       void runExclusive(() => animateMove(state.activeUnitId, tile));
+    } else if (pointer) {
+      refuseGroundClick(pointer, tile);
+    }
+  };
+
+  const describeHover = ({ unit, tile }: HoverTarget): CursorHover => {
+    if (unit?.team === 'ally') {
+      return { kind: 'ally' };
+    }
+    return unit
+      ? { kind: 'rival', canShoot: calculateShotPreview(state.map, getActiveUnit(state), unit).canShoot }
+      : { kind: 'ground', reachable: isReachable(tile) };
+  };
+
+  const updateCursor = (): void => {
+    const cursor = resolveBattleCursor({
+      mode,
+      locked: !canCommand(),
+      dragging: drag !== null && (drag.moved || drag.button === 1),
+      canAffordShot: canAffordShot(),
+      hover: describeHover(getHoverTarget()),
+    });
+    const nextCss = getCursorCss(cursor, now);
+    if (cursorCss !== nextCss) {
+      cursorCss = nextCss;
+      canvas.style.cursor = nextCss;
+      canvas.dataset.cursor = cursor;
     }
   };
 
@@ -374,9 +493,8 @@ export function createBattleController(options: BattleControllerOptions): Battle
     const interactive = canCommand();
     const { unit, tile } = interactive ? getHoverTarget() : { unit: null, tile: null };
     const reachable = interactive && mode === 'move' ? getReachable() : [];
-    const reachesHover = !unit && tile && reachable.some(({ x, y }) => x === tile.x && y === tile.y);
-    const hoveredRival = unit?.team === 'rival' ? unit : null;
-    canvas.style.cursor = hoveredRival ? 'crosshair' : unit || reachesHover ? 'pointer' : 'default';
+    const reachesHover = !unit && mode === 'move' && interactive && isReachable(tile);
+    const focusedRival = interactive ? getFocusedRival(unit) : null;
     return {
       state,
       now,
@@ -395,11 +513,11 @@ export function createBattleController(options: BattleControllerOptions): Battle
             }))
           : [],
       selectedAllyId: active.team === 'ally' && !active.soaked ? active.id : null,
-      badge: hoveredRival
+      badge: focusedRival
         ? {
-            x: hoveredRival.x,
-            y: hoveredRival.y,
-            preview: calculateShotPreview(state.map, active, hoveredRival),
+            x: focusedRival.x,
+            y: focusedRival.y,
+            preview: calculateShotPreview(state.map, active, focusedRival),
             maxRange: getMercProfile(active.id).maxRange,
           }
         : null,
@@ -437,6 +555,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
     now = Math.max(now, timestamp);
     effects = effects.filter((effect) => now < effect.startedAt + effect.durationMs);
     updateCamera(deltaMs);
+    updateCursor();
     renderBattle(context, assets, createScene());
     resumeDueWaiters();
     frameRequest = requestAnimationFrame(runFrame);
@@ -446,20 +565,31 @@ export function createBattleController(options: BattleControllerOptions): Battle
     clientToLogical(event.clientX, event.clientY, canvas.getBoundingClientRect());
 
   const handlePointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0) {
+    if (event.button > 1 || event.ctrlKey) {
       return;
     }
     pointer = readPointer(event);
-    drag = { start: pointer, last: pointer, moved: false };
+    drag = { button: event.button, start: pointer, last: pointer, moved: false };
     canvas.setPointerCapture(event.pointerId);
+    updateCursor();
   };
 
   const handlePointerMove = (event: PointerEvent): void => {
     pointer = readPointer(event);
+    if (event.buttons === 0) {
+      drag = null;
+    }
+    if (getHoverTarget().unit) {
+      lockedRivalId = null;
+    }
     if (!drag) {
+      updateCursor();
       return;
     }
-    drag.moved ||= Math.hypot(pointer.x - drag.start.x, pointer.y - drag.start.y) > DRAG_THRESHOLD;
+    if (!drag.moved && Math.hypot(pointer.x - drag.start.x, pointer.y - drag.start.y) > DRAG_THRESHOLD) {
+      drag.moved = true;
+      drag.last = pointer;
+    }
     if (drag.moved) {
       cameraFocus = null;
       cameraCenter = clampCameraCenter({
@@ -468,17 +598,33 @@ export function createBattleController(options: BattleControllerOptions): Battle
       });
       drag.last = pointer;
     }
+    updateCursor();
   };
 
   const handlePointerUp = (event: PointerEvent): void => {
-    if (!drag || event.button !== 0) {
+    if (!drag) {
       return;
     }
     pointer = readPointer(event);
-    const clicked = !drag.moved;
+    const clicked = drag.button === 0 && event.button === 0 && !drag.moved;
     drag = null;
     if (clicked) {
       handleClick();
+    }
+    updateCursor();
+  };
+
+  const handleContextMenu = (event: MouseEvent): void => {
+    event.preventDefault();
+    if (!drag && !inputPaused) {
+      cycleMode();
+      updateCursor();
+    }
+  };
+
+  const preventMiddleClickScroll = (event: MouseEvent): void => {
+    if (event.button === 1) {
+      event.preventDefault();
     }
   };
 
@@ -516,6 +662,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
   const setInputPaused = (paused: boolean): void => {
     inputPaused = paused;
     heldPanKeys.clear();
+    inspectedRivalId = null;
     pointer = null;
     drag = null;
   };
@@ -524,6 +671,8 @@ export function createBattleController(options: BattleControllerOptions): Battle
   canvas.addEventListener('pointerdown', handlePointerDown, { signal });
   canvas.addEventListener('pointermove', handlePointerMove, { signal });
   canvas.addEventListener('pointerup', handlePointerUp, { signal });
+  canvas.addEventListener('contextmenu', handleContextMenu, { signal });
+  canvas.addEventListener('mousedown', preventMiddleClickScroll, { signal });
   canvas.addEventListener('pointercancel', () => (drag = null), { signal });
   canvas.addEventListener('pointerleave', () => (pointer = null), { signal });
   window.addEventListener('keydown', handleKeyDown, { signal });
@@ -537,6 +686,9 @@ export function createBattleController(options: BattleControllerOptions): Battle
     selectAlly: chooseAlly,
     cycleAlly,
     setMode,
+    cycleMode,
+    inspectRival,
+    focusRival,
     toggleStance,
     endPlayerTurn,
     setInputPaused,

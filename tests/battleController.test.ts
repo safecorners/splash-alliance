@@ -1,0 +1,225 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AssetManifest, MercId } from '../src/assets/manifest';
+import { createBattleController, type BattleController } from '../src/game/battleController';
+import { gridToScreen, type GridPoint, type ScreenPoint } from '../src/game/iso';
+import { getCameraOrigin, VIEW_HEIGHT, VIEW_WIDTH, type BattleScene } from '../src/game/renderer';
+import { buildSquadDraft } from '../src/game/roster';
+import { createBattleState, getUnit, type BattleState, type BattleUnit } from '../src/game/state';
+
+const rendered = vi.hoisted(() => ({ scenes: [] as unknown[] }));
+
+vi.mock('../src/game/renderer', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/game/renderer')>()),
+  renderBattle: (_context: unknown, _assets: unknown, scene: unknown) => rendered.scenes.push(scene),
+}));
+
+class FakeCanvas extends EventTarget {
+  width = 0;
+  height = 0;
+  clientWidth = VIEW_WIDTH;
+  style = { cursor: '' };
+  dataset: Record<string, string> = {};
+  getContext = () => ({});
+  setPointerCapture = () => undefined;
+  getBoundingClientRect = () => ({ left: 0, top: 0, width: VIEW_WIDTH, height: VIEW_HEIGHT });
+}
+
+let canvas: FakeCanvas;
+let controller: BattleController;
+let clock = 0;
+let nextFrame: FrameRequestCallback | null = null;
+
+function advance(durationMs: number): void {
+  const end = clock + durationMs;
+  while (clock < end) {
+    clock = Math.min(end, clock + 16);
+    const frame = nextFrame;
+    nextFrame = null;
+    frame?.(clock);
+  }
+}
+
+function lastScene(): BattleScene {
+  return rendered.scenes.at(-1) as BattleScene;
+}
+
+function dispatch(type: string, init: Partial<PointerEvent>): Event {
+  const event = Object.assign(new Event(type, { cancelable: true }), {
+    button: 0,
+    buttons: 0,
+    ctrlKey: false,
+    pointerId: 1,
+    clientX: 0,
+    clientY: 0,
+    ...init,
+  });
+  canvas.dispatchEvent(event);
+  return event;
+}
+
+function pointAt(tile: Readonly<GridPoint>): ScreenPoint {
+  return gridToScreen(tile.x, tile.y, getCameraOrigin(lastScene().cameraCenter));
+}
+
+function hover(tile: Readonly<GridPoint>): void {
+  const { x, y } = pointAt(tile);
+  dispatch('pointermove', { clientX: x, clientY: y });
+}
+
+function click(tile: Readonly<GridPoint>): void {
+  const { x, y } = pointAt(tile);
+  dispatch('pointermove', { clientX: x, clientY: y });
+  dispatch('pointerdown', { clientX: x, clientY: y, buttons: 1 });
+  dispatch('pointerup', { clientX: x, clientY: y });
+}
+
+function start(patches: Partial<Record<MercId, Partial<BattleUnit>>> = {}): BattleState {
+  const base = createBattleState(buildSquadDraft(['merc_rex', 'merc_vix']));
+  const battle = { ...base, units: base.units.map((unit) => ({ ...unit, ...patches[unit.id] })) };
+  controller = createBattleController({
+    canvas: canvas as unknown as HTMLCanvasElement,
+    assets: { manifest: {} as AssetManifest, images: new Map() },
+    battle,
+  });
+  advance(1200);
+  return battle;
+}
+
+function noticeTexts(): string[] {
+  return lastScene().effects.flatMap((effect) => (effect.kind === 'text' && effect.notice ? [effect.text] : []));
+}
+
+beforeEach(() => {
+  clock = 0;
+  nextFrame = null;
+  rendered.scenes.length = 0;
+  canvas = new FakeCanvas();
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('performance', { now: () => clock });
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    nextFrame = callback;
+    return 1;
+  });
+  vi.stubGlobal('cancelAnimationFrame', () => undefined);
+});
+
+afterEach(() => {
+  controller.destroy();
+  vi.unstubAllGlobals();
+});
+
+describe('재기드 얼라이언스식 전투 조작', () => {
+  it('우클릭이 기본 메뉴를 막고 이동과 조준 모드 및 커서를 즉시 순환한다', () => {
+    start();
+    hover({ x: 4, y: 9 });
+    expect(canvas.dataset.cursor).toBe('move_ok');
+    expect(dispatch('contextmenu', { button: 2 }).defaultPrevented).toBe(true);
+    expect(controller.getSnapshot().mode).toBe('shoot');
+    expect(canvas.dataset.cursor).toBe('aim_ready');
+    expect(canvas.style.cursor).toContain('data:image/svg+xml');
+    dispatch('contextmenu', { button: 2 });
+    expect(controller.getSnapshot().mode).toBe('move');
+    expect(canvas.dataset.cursor).toBe('move_ok');
+  });
+
+  it('AP가 부족해도 우클릭 조준을 허용하고 필요한 AP를 알린다', () => {
+    start({ merc_rex: { ap: 1 } });
+    hover({ x: 4, y: 9 });
+    dispatch('contextmenu', { button: 2 });
+    advance(16);
+    expect(controller.getSnapshot().mode).toBe('shoot');
+    expect(canvas.dataset.cursor).toBe('aim_blocked');
+    expect(noticeTexts()).toEqual(['NEED 4 AP!']);
+  });
+
+  it('사거리 안 라이벌을 이동 모드에서 클릭하면 조준 펄스와 함께 발사한다', async () => {
+    const target = { x: 4, y: 8 };
+    start({ merc_kai: target });
+    hover(target);
+    expect(canvas.dataset.cursor).toBe('aim_locked');
+    click(target);
+    advance(16);
+    expect(controller.getSnapshot().busy).toBe(true);
+    expect(canvas.dataset.cursor).toBe('busy');
+    expect(lastScene().effects).toContainEqual(expect.objectContaining({ kind: 'reticle', blocked: false }));
+    for (let step = 0; step < 200; step += 1) {
+      advance(16);
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    expect(controller.getSnapshot().state.stats.merc_rex?.shotsFired).toBe(1);
+    expect(controller.getSnapshot().busy).toBe(false);
+  });
+
+  it('쏠 수 없는 라이벌 클릭은 상태를 바꾸지 않고 사유와 붉은 펄스를 띄운다', () => {
+    const battle = start({ merc_kai: { x: 4, y: 8 }, merc_rex: { ap: 1 } });
+    click({ x: 4, y: 8 });
+    advance(16);
+    expect(canvas.dataset.cursor).toBe('aim_blocked');
+    expect(controller.getSnapshot().state).toBe(battle);
+    expect(noticeTexts()).toEqual(['NEED 4 AP!']);
+    expect(lastScene().effects).toContainEqual(expect.objectContaining({ kind: 'reticle', blocked: true }));
+    expect(lastScene().badge?.preview.reason).toBe('insufficient_ap');
+  });
+
+  it('이동할 수 없는 타일 클릭도 사유를 알린다', () => {
+    start();
+    click({ x: 5, y: 9 });
+    advance(16);
+    expect(noticeTexts()).toEqual(['BLOCKED!']);
+  });
+
+  it('라이벌 칩은 시점을 옮기고 조준 모드로 고정하되 발사하지 않는다', () => {
+    const battle = start();
+    const rival = getUnit(battle, 'merc_kai');
+    controller.focusRival('merc_kai');
+    advance(1500);
+    expect(controller.getSnapshot()).toMatchObject({ mode: 'shoot', busy: false });
+    expect(controller.getSnapshot().state).toBe(battle);
+    expect(lastScene().badge).toMatchObject({ x: rival?.x, y: rival?.y });
+    controller.setMode('move');
+    advance(16);
+    expect(lastScene().badge).toBeNull();
+  });
+
+  it('칩 호버는 해당 라이벌의 사선을 임시로 표시한다', () => {
+    start();
+    controller.inspectRival('merc_bruno');
+    advance(16);
+    expect(lastScene().badge).not.toBeNull();
+    controller.inspectRival(null);
+    advance(16);
+    expect(lastScene().badge).toBeNull();
+  });
+
+  it('7px 이하 흔들림은 클릭으로, 그 이상은 시점 이동으로 처리한다', () => {
+    start();
+    const { x, y } = pointAt({ x: 5, y: 9 });
+    dispatch('pointerdown', { clientX: x, clientY: y, buttons: 1 });
+    dispatch('pointermove', { clientX: x + 6, clientY: y, buttons: 1 });
+    expect(canvas.dataset.cursor).toBe('move_blocked');
+    dispatch('pointerup', { clientX: x + 6, clientY: y });
+    advance(1200);
+    const before = lastScene().cameraCenter;
+    dispatch('pointerdown', { clientX: x, clientY: y, buttons: 1 });
+    dispatch('pointermove', { clientX: x - 10, clientY: y, buttons: 1 });
+    dispatch('pointermove', { clientX: x - 40, clientY: y, buttons: 1 });
+    expect(canvas.dataset.cursor).toBe('pan_grab');
+    advance(16);
+    expect(lastScene().cameraCenter.x).toBeGreaterThan(before.x);
+    dispatch('pointerup', { clientX: x - 40, clientY: y });
+    advance(16);
+    expect(noticeTexts()).toEqual([]);
+    expect(canvas.dataset.cursor).not.toBe('pan_grab');
+  });
+
+  it('휠 버튼 드래그는 누르는 즉시 시점 이동 커서를 쓰고 클릭을 만들지 않는다', () => {
+    const battle = start();
+    const { x, y } = pointAt({ x: 4, y: 9 });
+    dispatch('pointerdown', { button: 1, buttons: 4, clientX: x, clientY: y });
+    expect(canvas.dataset.cursor).toBe('pan_grab');
+    dispatch('pointerup', { button: 1, clientX: x, clientY: y });
+    expect(controller.getSnapshot().state).toBe(battle);
+    expect(controller.getSnapshot().busy).toBe(false);
+  });
+});
