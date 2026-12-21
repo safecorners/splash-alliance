@@ -1,0 +1,378 @@
+:root {
+  color-scheme: dark;
+  --metal: #46525a;
+  --metal-dark: #2b343a;
+  --metal-light: #7d8d95;
+  --metal-shadow: #14191c;
+  --screen: #101719;
+  --ink: #e4ebe6;
+  --ink-dim: #a9b8b8;
+  --amber: #ffb52e;
+  --cyan: #3fe0d0;
+  --crimson: #ff6a4d;
+  --crimson-dark: #5a1f1a;
+  --mono: 'D2Coding', 'Menlo', 'Consolas', 'Courier New', 'Apple SD Gothic Neo', 'Malgun Gothic', monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 960px;
+  background: #1b2226 repeating-linear-gradient(0deg, #1b2226 0 2px, #20282c 2px 4px);
+  color: var(--ink);
+  font: 14px/1.4 var(--mono);
+  -webkit-font-smoothing: none;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+button {
+  color: inherit;
+  font: inherit;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.bevel {
+  border: 3px solid;
+  border-color: var(--metal-light) var(--metal-shadow) var(--metal-shadow) var(--metal-light);
+  background: var(--metal-dark);
+}
+
+.screen {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 1320px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 12px;
+}
+
+.screen:focus {
+  outline: none;
+}
+
+.command-button {
+  flex: none;
+  padding: 7px 14px;
+  border: 3px solid;
+  border-color: var(--metal-light) var(--metal-shadow) var(--metal-shadow) var(--metal-light);
+  border-radius: 0;
+  background: var(--metal);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.command-button:hover:not(:disabled) {
+  background: #56646d;
+}
+
+.command-button:active:not(:disabled) {
+  border-color: var(--metal-shadow) var(--metal-light) var(--metal-light) var(--metal-shadow);
+}
+
+.command-button:disabled {
+  background: var(--metal-dark);
+  color: #87959a;
+  cursor: not-allowed;
+}
+
+.command-primary {
+  padding: 10px 24px;
+  font-size: 17px;
+}
+
+.command-primary:not(:disabled) {
+  background: #6b4a10;
+  color: #ffd27a;
+}
+
+.command-primary:hover:not(:disabled) {
+  background: #825a14;
+}
+
+.terminal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 8px 12px;
+}
+
+.terminal-title {
+  color: var(--amber);
+  font-size: 20px;
+}
+
+.title-screen {
+  place-items: center;
+}
+
+.title-panel {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  padding: 48px 72px;
+}
+
+.title-logo {
+  color: var(--cyan);
+  font-size: 72px;
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
+  text-shadow:
+    3px 3px 0 #14606b,
+    6px 6px 0 var(--metal-shadow);
+}
+
+.title-subtitle {
+  color: var(--amber);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.title-lineup {
+  width: 640px;
+  height: 144px;
+  border: 3px solid;
+  border-color: var(--metal-shadow) var(--metal-light) var(--metal-light) var(--metal-shadow);
+  background: linear-gradient(#14343d 0 62%, #1f7f8c 62% 66%, #17626e 66%);
+  image-rendering: pixelated;
+}
+
+.hire-screen {
+  grid-template-rows: auto 1fr auto;
+}
+
+.hire-guidance {
+  color: var(--ink);
+}
+
+.merc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 10px;
+}
+
+.merc-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 220px;
+  padding: 0;
+  border-radius: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.merc-card:hover:not(:disabled) {
+  background: #35414a;
+}
+
+.merc-card:disabled {
+  color: inherit;
+  cursor: not-allowed;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  background: var(--metal);
+}
+
+.callsign {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.status-badge {
+  padding: 2px 8px;
+  background: var(--screen);
+  color: var(--ink-dim);
+  font-weight: 700;
+}
+
+.card-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+}
+
+.portrait-frame {
+  display: block;
+  flex: none;
+  border: 3px solid;
+  border-color: var(--metal-shadow) var(--metal-light) var(--metal-light) var(--metal-shadow);
+  background: #24505a;
+}
+
+.portrait {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.card-dossier {
+  display: grid;
+  gap: 8px;
+  word-break: keep-all;
+}
+
+.merc-role {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+.merc-weapon {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.merc-tagline {
+  color: var(--ink-dim);
+}
+
+.card-stats {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  background: var(--screen);
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: 30px 1fr 34px;
+  align-items: center;
+  gap: 8px;
+}
+
+.stat-label {
+  color: var(--ink-dim);
+}
+
+.stat-track {
+  height: 12px;
+  background: #263136;
+}
+
+.stat-fill {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, var(--amber) 0 6px, var(--screen) 6px 8px);
+}
+
+.stat-value {
+  font-weight: 700;
+  text-align: right;
+}
+
+.merc-card[data-status='hired'] {
+  border-color: var(--cyan);
+}
+
+.merc-card[data-status='hired'] .card-header {
+  background: #14534f;
+}
+
+.merc-card[data-status='hired'] .status-badge {
+  background: var(--cyan);
+  color: #06201e;
+}
+
+.merc-card[data-status='rival'] {
+  border-color: var(--crimson);
+}
+
+.merc-card[data-status='rival'] .card-header {
+  background: var(--crimson-dark);
+}
+
+.merc-card[data-status='rival'] .status-badge {
+  background: var(--crimson);
+  color: #2a0905;
+}
+
+.battle-screen {
+  grid-template-rows: auto 1fr auto;
+}
+
+.battle-log {
+  flex: 1;
+  color: var(--ink);
+}
+
+.battle-stage {
+  display: grid;
+  place-items: center;
+}
+
+.battle-canvas {
+  width: 640px;
+  height: 360px;
+  background: linear-gradient(#14343d 0 58%, #1f7f8c 58% 60%, #17626e 60%);
+  outline: 3px solid var(--metal-shadow);
+  image-rendering: pixelated;
+}
+
+.battle-squads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.squad-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  padding: 8px 12px;
+}
+
+.squad-title {
+  grid-column: 1 / -1;
+  color: var(--cyan);
+  font-size: 14px;
+}
+
+.squad-summary[data-team='rival'] .squad-title {
+  color: var(--crimson);
+}
+
+.squad-member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.squad-dossier {
+  display: grid;
+  line-height: 1.3;
+}
+
+@media (min-resolution: 2dppx) and (min-width: 1000px) and (min-height: 760px) {
+  .battle-canvas {
+    width: 960px;
+    height: 540px;
+  }
+}
+
+@media (min-width: 1310px) and (min-height: 940px) {
+  .battle-canvas {
+    width: 1280px;
+    height: 720px;
+  }
+}
