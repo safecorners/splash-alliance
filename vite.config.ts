@@ -23,8 +23,17 @@ function stripDevOnlyOutput(): Plugin {
   };
 }
 
+function resolveBasePath(): string {
+  const configured = process.env.VITE_BASE_PATH?.trim();
+  if (!configured) {
+    return './';
+  }
+  return configured.endsWith('/') ? configured : `${configured}/`;
+}
+
 export default defineConfig({
   root: PROJECT_ROOT,
+  base: resolveBasePath(),
   plugins: [stripDevOnlyOutput()],
   server: {
     port: 5173,
