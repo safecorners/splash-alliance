@@ -82,6 +82,7 @@ export interface BattleController {
   setMode(mode: InteractionMode): void;
   toggleStance(): void;
   endPlayerTurn(): void;
+  setInputPaused(paused: boolean): void;
   destroy(): void;
 }
 
@@ -111,6 +112,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
   let state = options.battle;
   let mode: InteractionMode = 'move';
   let busy = false;
+  let inputPaused = false;
   let now = performance.now();
   let frameRequest = 0;
   let effects: BattleEffect[] = [];
@@ -494,7 +496,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
   };
 
   const handleKeyDown = (event: KeyboardEvent): void => {
-    if (event.ctrlKey || event.metaKey || event.altKey) {
+    if (inputPaused || event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
     if (PAN_KEYS[event.code]) {
@@ -509,6 +511,13 @@ export function createBattleController(options: BattleControllerOptions): Battle
         command();
       }
     }
+  };
+
+  const setInputPaused = (paused: boolean): void => {
+    inputPaused = paused;
+    heldPanKeys.clear();
+    pointer = null;
+    drag = null;
   };
 
   const { signal } = listeners;
@@ -530,6 +539,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
     setMode,
     toggleStance,
     endPlayerTurn,
+    setInputPaused,
     destroy: () => {
       listeners.abort();
       cancelAnimationFrame(frameRequest);

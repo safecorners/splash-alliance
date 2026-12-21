@@ -14,8 +14,13 @@ import { createHireScreen } from './game/hireScreen';
 import { createBattleHud, createResultOverlay } from './game/hud';
 import type { SquadDraft } from './game/roster';
 import { createBattleState, type BattleState } from './game/state';
+import { createTutorialModal, createTutorialScreen } from './game/tutorialScreen';
 
-type Screen = { name: 'title' } | { name: 'hire' } | { name: 'battle'; draft: SquadDraft };
+type Screen =
+  | { name: 'title' }
+  | { name: 'tutorial' }
+  | { name: 'hire' }
+  | { name: 'battle'; draft: SquadDraft };
 
 interface GameAssets {
   baseUrl: string;
@@ -72,7 +77,7 @@ function createLineupCanvas(
   return canvas;
 }
 
-function createTitleScreen(assets: GameAssets, onHire: () => void): HTMLElement {
+function createTitleScreen(assets: GameAssets, onHire: () => void, onTutorial: () => void): HTMLElement {
   const firstX = (TITLE_CANVAS_WIDTH - TITLE_LINEUP_SPACING * (MERC_IDS.length - 1)) / 2;
   const lineup = createLineupCanvas(
     assets,
@@ -92,7 +97,10 @@ function createTitleScreen(assets: GameAssets, onHire: () => void): HTMLElement 
       createElement('h1', { className: 'title-logo', text: 'SPLASH ALLIANCE' }),
       createElement('p', { className: 'title-subtitle', text: 'WATERPARK MERCENARY SKIRMISH' }),
       lineup,
-      createButton('command-button command-primary', '[ HIRE SQUAD ]', onHire),
+      createElement('div', { className: 'title-actions' }, [
+        createButton('command-button command-primary', '[ HIRE SQUAD ]', onHire),
+        createButton('command-button title-tutorial', '[ HOW TO PLAY ]', onTutorial),
+      ]),
     ]),
   ]);
 }
@@ -108,28 +116,69 @@ function createBattleScreen(
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', '워터파크 전장. 타일을 클릭해 이동하고 라이벌을 클릭해 사격한다.');
   const hud = createBattleHud({ assets, battle, getController: () => controller });
+  const helpButton = createButton('command-button', '[ ? HELP ]', () => openHelp());
+  helpButton.setAttribute('aria-haspopup', 'dialog');
+  helpButton.addEventListener('mousedown', (event) => event.preventDefault());
   const header = createElement('header', { className: 'terminal-bar battle-header bevel' }, [
     createElement('h1', { className: 'terminal-title', text: 'SPLASH ALLIANCE' }),
     createElement('p', { className: 'controls-hint', text: CONTROLS_HINT }),
-    createButton('command-button', '[ HIRE NEW SQUAD ]', onHireNewSquad),
+    createElement('div', { className: 'battle-actions' }, [
+      helpButton,
+      createButton('command-button', '[ HIRE NEW SQUAD ]', onHireNewSquad),
+    ]),
   ]);
   const sections = [header, createElement('div', { className: 'battle-stage' }, [canvas]), hud.element];
-  const element = createElement('main', { className: 'screen battle-screen' }, sections);
+  const setSectionsInert = (inert: boolean): void => sections.forEach((section) => (section.inert = inert));
+  let focusBeforeHelp: HTMLElement | null = null;
+  const help = createTutorialModal({
+    onClose: () => {
+      setSectionsInert(false);
+      controller.setInputPaused(false);
+      focusBeforeHelp?.focus();
+    },
+  });
+  const openHelp = (): void => {
+    focusBeforeHelp = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    controller.setInputPaused(true);
+    setSectionsInert(true);
+    help.open();
+  };
+  const element = createElement('main', { className: 'screen battle-screen' }, [...sections, help.element]);
   const showResult = (state: BattleState): void => {
+    help.close();
     const overlay = createResultOverlay({ assets, state, onRematch, onHireNewSquad });
-    sections.forEach((section) => (section.inert = true));
+    setSectionsInert(true);
     element.append(overlay);
     overlay.querySelector<HTMLElement>('[role="dialog"]')?.focus();
   };
   const controller = createBattleController({ canvas, assets, battle, onChange: hud.update, onFinish: showResult });
   hud.update(controller.getSnapshot());
-  return { element, dispose: controller.destroy };
+  return {
+    element,
+    dispose: () => {
+      help.destroy();
+      controller.destroy();
+    },
+  };
 }
 
 function createScreen(assets: GameAssets, screen: Screen, navigate: (next: Screen) => void): MountedScreen {
   switch (screen.name) {
     case 'title':
-      return { element: createTitleScreen(assets, () => navigate({ name: 'hire' })) };
+      return {
+        element: createTitleScreen(
+          assets,
+          () => navigate({ name: 'hire' }),
+          () => navigate({ name: 'tutorial' }),
+        ),
+      };
+    case 'tutorial':
+      return {
+        element: createTutorialScreen({
+          onBack: () => navigate({ name: 'title' }),
+          onHire: () => navigate({ name: 'hire' }),
+        }),
+      };
     case 'hire':
       return {
         element: createHireScreen({
