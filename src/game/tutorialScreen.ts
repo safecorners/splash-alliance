@@ -35,6 +35,7 @@ export interface TutorialSection {
 export interface TutorialScreenOptions {
   onBack: () => void;
   onHire: () => void;
+  extraHeaderActions?: readonly Node[];
 }
 
 export interface TutorialModalOptions {
@@ -118,6 +119,7 @@ export const TUTORIAL_SECTIONS: readonly TutorialSection[] = [
       createRule('key', 'C', '웅크리기 / 기립.'),
       createRule('key', 'Space', '턴 종료.'),
       createRule('key', 'Esc', '사격 취소 / 교범 닫기.'),
+      createRule('key', 'M', '효과음(SFX) 켜기 / 끄기.'),
       createRule('key', ['WASD', '방향키'], '카메라 이동. 캔버스 드래그·휠 버튼 드래그로도 가능.'),
     ],
   },
@@ -157,7 +159,10 @@ export function createTutorialScreen(options: TutorialScreenOptions): HTMLElemen
   return createElement('main', { className: 'screen tutorial-screen' }, [
     createElement('header', { className: 'terminal-bar bevel' }, [
       createElement('h1', { className: 'terminal-title', text: TUTORIAL_TITLE }),
-      createButton('command-button', '[ BACK ]', options.onBack),
+      createElement('div', { className: 'battle-actions' }, [
+        ...(options.extraHeaderActions ?? []),
+        createButton('command-button', '[ BACK ]', options.onBack),
+      ]),
     ]),
     createTutorialGrid(),
     createElement('footer', { className: 'terminal-bar bevel' }, [

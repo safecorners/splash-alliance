@@ -1,6 +1,7 @@
 import { getSprite, resolveAssetUrl, type AssetManifest, type MercId } from '../assets/manifest';
 import { createButton, createElement } from './domKit';
 import { buildSquadDraft, MERC_ROSTER, SQUAD_SIZE, type MercProfile, type SquadDraft } from './roster';
+import { SILENT_SOUND_ENGINE, type SoundEngine } from './sound';
 
 export type HireStatus = 'available' | 'hired' | 'rival';
 
@@ -13,6 +14,8 @@ export interface StatBar {
 export interface HireScreenOptions {
   manifest: AssetManifest;
   baseUrl: string;
+  sound?: SoundEngine;
+  extraHeaderActions?: readonly Node[];
   onDeploy: (draft: SquadDraft) => void;
   onBack: () => void;
 }
@@ -159,12 +162,14 @@ function createHireCard(
 }
 
 export function createHireScreen(options: HireScreenOptions): HTMLElement {
+  const sound = options.sound ?? SILENT_SOUND_ENGINE;
   let selectedIds: readonly MercId[] = [];
 
   const guidance = createElement('p', { className: 'hire-guidance' });
   guidance.setAttribute('role', 'status');
   const deployButton = createButton('command-button command-primary', '', () => {
     if (isSquadComplete(selectedIds)) {
+      sound.play('uiDeploy');
       options.onDeploy(buildSquadDraft(selectedIds));
     }
   });
@@ -172,8 +177,13 @@ export function createHireScreen(options: HireScreenOptions): HTMLElement {
   const cards = MERC_ROSTER.map((profile) => ({
     mercId: profile.id,
     card: createHireCard(profile, options, (mercId) => {
-      selectedIds = toggleHire(selectedIds, mercId);
-      refresh();
+      const wasSelected = selectedIds.includes(mercId);
+      const next = toggleHire(selectedIds, mercId);
+      if (next !== selectedIds) {
+        sound.play(wasSelected ? 'uiRelease' : 'uiHire');
+        selectedIds = next;
+        refresh();
+      }
     }),
   }));
 
@@ -192,7 +202,13 @@ export function createHireScreen(options: HireScreenOptions): HTMLElement {
     createElement('header', { className: 'terminal-bar bevel' }, [
       createElement('h1', { className: 'terminal-title', text: 'A.I.M. 용병 고용 터미널' }),
       createElement('p', { className: 'hire-subtitle', text: HIRE_SUBTITLE }),
-      createButton('command-button', '[ TITLE ]', options.onBack),
+      createElement('div', { className: 'battle-actions' }, [
+        ...(options.extraHeaderActions ?? []),
+        createButton('command-button', '[ TITLE ]', () => {
+          sound.play('uiClick');
+          options.onBack();
+        }),
+      ]),
     ]),
     createElement(
       'section',

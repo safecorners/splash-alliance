@@ -3,6 +3,7 @@ import { chooseNextRivalAction, type RivalAction } from './ai';
 import { calculateShotPreview, type ShotResolution } from './combat';
 import { getCursorCss, resolveBattleCursor, type CursorHover } from './cursors';
 import { getFacingDirection, gridToScreen, isInsideGrid, screenToGrid, type GridPoint, type ScreenPoint } from './iso';
+import { getTileAt } from './mapData';
 import { describeApShortage, describeMoveDenial, describeShotDenial, NO_TARGET_NOTICE } from './notices';
 import { findPath, type ReachableTile } from './pathfinding';
 import {
@@ -23,6 +24,7 @@ import {
   type UnitMotion,
 } from './renderer';
 import { getMercProfile } from './roster';
+import { SILENT_SOUND_ENGINE, type SoundEngine } from './sound';
 import {
   endTurn,
   fireWaterGun,
@@ -79,6 +81,7 @@ export interface BattleControllerOptions {
   canvas: HTMLCanvasElement;
   assets: RendererAssets;
   battle: BattleState;
+  sound?: SoundEngine;
   onChange?: (snapshot: BattleSnapshot) => void;
   onFinish?: (state: BattleState) => void;
 }
@@ -111,6 +114,7 @@ interface HoverTarget {
 
 export function createBattleController(options: BattleControllerOptions): BattleController {
   const { canvas, assets } = options;
+  const sound = options.sound ?? SILENT_SOUND_ENGINE;
   canvas.width = VIEW_WIDTH;
   canvas.height = VIEW_HEIGHT;
   const maybeContext = canvas.getContext('2d');
@@ -188,6 +192,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
     focusBetween(attacker, target);
     motions.set(attackerId, { kind: 'action', animation: 'shoot', facing, startedAt: now });
     await wait(SHOT_WINDUP_MS);
+    sound.play('shoot', { mercId: attackerId });
     effects.push({
       kind: 'stream',
       from: muzzle,
@@ -198,7 +203,9 @@ export function createBattleController(options: BattleControllerOptions): Battle
     });
     await wait(travelMs);
     commit(stateAtImpact);
+    sound.play(hit ? 'splashHit' : 'splashMiss');
     if (targetSoaked) {
+      sound.play('soaked');
       motions.set(targetId, { kind: 'action', animation: 'soaked', facing: target.facing, startedAt: now });
     }
     const textPoint = { x: targetFoot.x, y: targetFoot.y - 62 };
@@ -241,6 +248,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
     const watcherFoot = gridToScreen(watcher.x, watcher.y);
     focusBetween(watcher, target);
     pushReticle(target, false);
+    sound.play('interrupt');
     effects.push({
       kind: 'text',
       at: { x: watcherFoot.x, y: watcherFoot.y + INTERRUPT_TEXT_OFFSET_Y },
@@ -271,7 +279,10 @@ export function createBattleController(options: BattleControllerOptions): Battle
     });
     focusOnUnit(unitId);
     commit(result.interrupt?.stateBeforeInterrupt ?? result.state);
-    await wait(result.path.steps.length * STEP_MS);
+    for (const step of result.path.steps) {
+      sound.play(getTileAt(state.map, step.x, step.y) === 'tile_water' ? 'stepWater' : 'stepDry');
+      await wait(STEP_MS);
+    }
     motions.delete(unitId);
     if (result.interrupt) {
       await playInterrupt(result.interrupt);
@@ -302,6 +313,9 @@ export function createBattleController(options: BattleControllerOptions): Battle
       }
       case 'crouch': {
         const result = toggleUnitStance(state, unitId);
+        if (result.ok) {
+          sound.play('stance');
+        }
         commit(result.state);
         return result.ok;
       }
@@ -328,6 +342,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
       }
     }
     commit(endTurn(state).state);
+    sound.play('turnPlayer');
     focusOnUnit(state.activeUnitId);
   };
 
@@ -359,6 +374,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
     if (canCommand() && mode !== next) {
       mode = next;
       lockedRivalId = null;
+      sound.play('uiMode');
       notify();
     }
   };
@@ -390,6 +406,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
     setMode(mode === 'move' ? 'shoot' : 'move');
     if (mode === 'shoot' && !canAffordShot()) {
       const active = getActiveUnit(state);
+      sound.play('uiDenied');
       pushUnitNotice(active, describeApShortage(getMercProfile(active.id).shootAp));
     }
   };
@@ -400,6 +417,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
     if (preview.reason === null) {
       void runExclusive(() => animateShot(state.activeUnitId, rival.id));
     } else {
+      sound.play('uiDenied');
       pushUnitNotice(rival, describeShotDenial(preview.reason, preview));
     }
   };
@@ -415,6 +433,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
     }
     setMode('shoot');
     lockedRivalId = unitId;
+    sound.play('uiSelect');
     focusOnUnit(unitId);
     pushReticle(rival, !calculateShotPreview(state.map, getActiveUnit(state), rival).canShoot);
   };
@@ -427,6 +446,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
     if (result.ok) {
       mode = 'move';
       lockedRivalId = null;
+      sound.play('uiSelect');
       focusOnUnit(unitId);
       commit(result.state);
     }
@@ -444,6 +464,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
   const toggleStance = (): void => {
     const result = canCommand() ? toggleUnitStance(state) : null;
     if (result?.ok) {
+      sound.play('stance');
       commit(result.state);
     }
   };
@@ -451,6 +472,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
   const endPlayerTurn = (): void => {
     void runExclusive(async () => {
       mode = 'move';
+      sound.play('turnRival');
       commit(endTurn(state).state);
       await playRivalTurn();
     });
@@ -490,6 +512,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
 
   const refuseGroundClick = (point: Readonly<ScreenPoint>, tile: Readonly<GridPoint> | null): void => {
     const origin = getCameraOrigin(cameraCenter);
+    sound.play('uiDenied');
     pushNotice(
       { x: point.x - origin.x, y: point.y - origin.y + GROUND_NOTICE_OFFSET_Y },
       mode === 'shoot' ? NO_TARGET_NOTICE : describeMoveDenial(state, tile),

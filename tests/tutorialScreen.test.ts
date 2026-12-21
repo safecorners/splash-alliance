@@ -71,6 +71,6 @@ describe('전술 교범 콘텐츠', () => {
       .flatMap(({ badges }) => badges)
       .filter(({ kind }) => kind === 'key')
       .map(({ label }) => label);
-    expect(keys).toEqual(['Tab', 'C', 'Space', 'Esc', 'WASD', '방향키']);
+    expect(keys).toEqual(['Tab', 'C', 'Space', 'Esc', 'M', 'WASD', '방향키']);
   });
 });

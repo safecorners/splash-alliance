@@ -155,7 +155,17 @@ button:focus-visible {
 .title-actions,
 .battle-actions {
   display: flex;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
+}
+
+.sfx-toggle[data-muted='false'] {
+  color: var(--cyan);
+}
+
+.sfx-toggle[data-muted='true'] {
+  background: var(--metal-dark);
+  color: var(--ink-dim);
 }
 
 .title-tutorial {
