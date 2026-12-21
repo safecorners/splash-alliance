@@ -187,14 +187,14 @@
 **설명:** DOM/Canvas 의존성 없는 순수 시뮬레이션 모듈로 공용 4인 용병 풀(`REX`, `VIX`, `KAI`, `BRUNO`), 정확히 2명 고용 → 남은 2명 라이벌 자동 편성(중복 출전 금지) 검증, 2:1 아이소메트릭 투영·역변환 픽킹, 그리고 엄폐물 8~10개와 2vs2 스폰 지점을 갖춘 `12×12` 워터파크 맵 데이터를 구현한다.
 
 **수락 기준:**
-- [ ] `buildSquadDraft()`는 서로 다른 2명의 `MercId`만 허용해 `[ally1, ally2]`와 나머지 `[rival1, rival2]`를 반환하고 중복·잘못된 인원 입력 시 예외를 발생시킨다.
-- [ ] `gridToScreen()`과 `screenToGrid()`가 `12×12` 전체 144개 타일(`TILE_W = 64`, `TILE_H = 32`)에서 정확히 왕복 일치한다.
-- [ ] `createWaterparkMap()`이 논슬립 타일, 나무 데크, 얕은 풀장(`tile_water`), `half`/`full` 엄폐물 8~10개, 막히지 않은 2vs2 스폰 좌표를 생성한다.
+- [x] `buildSquadDraft()`는 서로 다른 2명의 `MercId`만 허용해 `[ally1, ally2]`와 나머지 `[rival1, rival2]`를 반환하고 중복·잘못된 인원 입력 시 예외를 발생시킨다.
+- [x] `gridToScreen()`과 `screenToGrid()`가 `12×12` 전체 144개 타일(`TILE_W = 64`, `TILE_H = 32`)에서 정확히 왕복 일치한다.
+- [x] `createWaterparkMap()`이 논슬립 타일, 나무 데크, 얕은 풀장(`tile_water`), `half`/`full` 엄폐물 8~10개, 막히지 않은 2vs2 스폰 좌표를 생성한다.
 
 **검증:**
-- [ ] 테스트 통과: `npm test -- tests/roster.test.ts tests/iso.test.ts`
-- [ ] 빌드 성공: `npm run typecheck && npm run lint`
-- [ ] 수동 확인: 중앙 풀장과 엄폐물 주위로 우회(플랭킹) 동선이 확보되어 있는지 맵 레이아웃 검토.
+- [x] 테스트 통과: `npm test -- tests/roster.test.ts tests/iso.test.ts`
+- [x] 빌드 성공: `npm run typecheck && npm run lint`
+- [x] 수동 확인: 중앙 풀장과 엄폐물 주위로 우회(플랭킹) 동선이 확보되어 있는지 맵 레이아웃 검토.
 
 **의존성:** 태스크 1
 
