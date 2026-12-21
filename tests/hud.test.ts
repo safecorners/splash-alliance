@@ -108,6 +108,7 @@ describe('라이벌 빠른 조준 칩과 모드 표시', () => {
   it('현재 커서 모드를 명확한 이름으로 표시한다', () => {
     expect(describeMode('move')).toBe('[ MOVE MODE ]');
     expect(describeMode('shoot')).toBe('[ AIM MODE ]');
+    expect(describeMode('turn')).toBe('[ TURN MODE ]');
   });
 });
 
@@ -122,6 +123,7 @@ describe('자동 경계 LED', () => {
     expect(describeWatchReadiness({ ...rex, soaked: true }).ready).toBe(false);
     expect(describeWatchReadiness(rex).tooltip).toContain('사격 AP 4 이상을 남기고 턴을 끝내면');
     expect(describeWatchReadiness(rex).tooltip).toContain('INTERRUPT!');
+    expect(describeWatchReadiness(rex).tooltip).toContain('전방 180°');
   });
 });
 
@@ -129,6 +131,7 @@ describe('전술 명령 상태', () => {
   it('활성 용병의 사격 AP와 자세를 버튼에 반영한다', () => {
     const commands = describeIdle(createBattle());
     expect(commands.shoot).toEqual({ label: '[ SHOOT (4 AP) ]', disabled: false });
+    expect(commands.turn).toEqual({ label: '[ TURN (1 AP) ]', disabled: false });
     expect(commands.stance).toEqual({ label: '[ CROUCH (2 AP) ]', disabled: false });
     const vixCrouched = patchUnit({ ...createBattle(), activeUnitId: 'merc_vix' }, 'merc_vix', { stance: 'crouch' });
     expect(describeIdle(vixCrouched).shoot.label).toBe('[ SHOOT (5 AP) ]');
@@ -141,6 +144,8 @@ describe('전술 명령 상태', () => {
     expect(threeAp.stance.disabled).toBe(false);
     const oneAp = describeIdle(patchUnit(createBattle(), 'merc_rex', { ap: 1 }));
     expect(oneAp.stance.disabled).toBe(true);
+    expect(oneAp.turn.disabled).toBe(false);
+    expect(describeIdle(patchUnit(createBattle(), 'merc_rex', { ap: 0 })).turn.disabled).toBe(true);
     expect(oneAp.move.disabled).toBe(false);
     expect(oneAp.endTurn.disabled).toBe(false);
   });

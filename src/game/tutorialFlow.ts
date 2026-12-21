@@ -36,7 +36,7 @@ export interface TutorialObjective extends GridPoint {
 }
 
 const TUTORIAL_SPAWNS = {
-  merc_rex: { x: 9, y: 5, facing: 'SW' },
+  merc_rex: { x: 9, y: 7, facing: 'NE' },
   merc_kai: { x: 10, y: 3, facing: 'NW' },
   merc_vix: { x: 2, y: 10, facing: 'NE' },
   merc_bruno: { x: 7, y: 3, facing: 'SE' },
@@ -81,7 +81,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     id: 'interrupt',
     title: '자동 경계 WATCH & 턴 종료',
     instruction: 'WATCH LED가 켜진 아군을 확인하고 Space 또는 [ END TURN ]으로 턴을 넘기세요.',
-    tip: '라이벌이 시야·사거리에 들어오거나 쏘려 하면 INTERRUPT! 선제 사격이 나갑니다.',
+    tip: '바라보는 전방 180° 시야·사거리에 라이벌이 들어오거나 쏘려 하면 INTERRUPT! 등 뒤는 사각이며 L·Q·E로 방향을 바꿉니다.',
     instructorId: 'merc_rex',
   },
 ];

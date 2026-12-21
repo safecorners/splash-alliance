@@ -1,13 +1,16 @@
 import type { MercId } from '../assets/manifest';
+import type { Direction } from '../assets/spriteRenderer';
 import {
   calculateShotPreview,
   canHoldInterrupt,
   getDirectionalCover,
   getGridDistance,
+  getWatchZoneTiles,
   hasLineOfSight,
+  isInForwardArc,
   type CoverState,
 } from './combat';
-import type { GridPoint } from './iso';
+import { getFacingDirection, type GridPoint } from './iso';
 import { findReachablePaths } from './pathfinding';
 import { getMercProfile } from './roster';
 import {
@@ -15,6 +18,7 @@ import {
   getUnit,
   isOnInterruptWatch,
   STANCE_AP_COST,
+  TURN_AP_COST,
   type BattleState,
   type BattleUnit,
 } from './state';
@@ -23,12 +27,18 @@ export type RivalAction =
   | { type: 'select' }
   | { type: 'move'; destination: GridPoint }
   | { type: 'crouch' }
+  | { type: 'turn'; direction: Direction }
   | { type: 'shoot'; targetId: MercId };
 
 interface Volley {
   targetIds: MercId[];
   apCost: number;
   value: number;
+}
+
+interface WatchThreat {
+  watcher: Readonly<BattleUnit>;
+  guardedTiles: ReadonlySet<string>;
 }
 
 interface ScoredPlan {
@@ -93,16 +103,30 @@ function scoreExposure(state: BattleState, unit: Readonly<BattleUnit>, threats: 
   }, 0);
 }
 
+function toTileKey({ x, y }: Readonly<GridPoint>): string {
+  return `${x},${y}`;
+}
+
+function listWatchThreats(state: BattleState, targets: readonly BattleUnit[]): WatchThreat[] {
+  return targets
+    .filter((target) => isOnInterruptWatch(state, target.id))
+    .map((watcher) => ({
+      watcher,
+      guardedTiles: new Set(getWatchZoneTiles(state.map, watcher).map(toTileKey)),
+    }));
+}
+
 function scoreInterruptRisk(
   state: BattleState,
   unit: Readonly<BattleUnit>,
   steps: readonly GridPoint[],
-  watchers: readonly BattleUnit[],
+  threats: readonly WatchThreat[],
 ): number {
   for (const { x, y } of steps) {
     const exposed: BattleUnit = { ...unit, x, y, stance: 'stand' };
-    const risks = watchers
-      .map((watcher) => calculateShotPreview(state.map, watcher, exposed))
+    const risks = threats
+      .filter(({ guardedTiles }) => guardedTiles.has(toTileKey(exposed)))
+      .map(({ watcher }) => calculateShotPreview(state.map, watcher, exposed))
       .filter((preview) => preview.canShoot)
       .map((preview) => scoreVolley(preview.hitChance, preview.damage, unit.dryness, 1));
     if (risks.length > 0) {
@@ -127,12 +151,41 @@ function getCaution(turn: number): number {
   return Math.max(0, 1 - (turn - 1) / CAUTIOUS_TURNS);
 }
 
+function findNearestTarget(
+  unit: Readonly<GridPoint>,
+  targets: readonly Readonly<BattleUnit>[],
+): Readonly<BattleUnit> | null {
+  return targets.reduce<Readonly<BattleUnit> | null>(
+    (nearest, target) =>
+      !nearest || getGridDistance(unit, target) < getGridDistance(unit, nearest) ? target : nearest,
+    null,
+  );
+}
+
+function canTurnAndHold(unit: Readonly<BattleUnit>): boolean {
+  return unit.ap >= getMercProfile(unit.id).shootAp + TURN_AP_COST;
+}
+
+function planWatchTurn(unit: Readonly<BattleUnit>, targets: readonly BattleUnit[]): RivalAction[] {
+  const nearest = findNearestTarget(unit, targets);
+  if (!nearest || !canTurnAndHold(unit) || isInForwardArc(unit, nearest)) {
+    return [];
+  }
+  const direction = getFacingDirection(unit, nearest);
+  return direction ? [{ type: 'turn', direction }] : [];
+}
+
+function canCoverNearestTarget(unit: Readonly<BattleUnit>, targets: readonly BattleUnit[]): boolean {
+  const nearest = findNearestTarget(unit, targets);
+  return nearest !== null && (isInForwardArc(unit, nearest) || canTurnAndHold(unit));
+}
+
 function scoreHeldInterrupt(unit: Readonly<BattleUnit>, targets: readonly BattleUnit[]): number {
   const { maxRange } = getMercProfile(unit.id);
   const expectsContact = targets.some(
     (target) => getGridDistance(unit, target) <= maxRange + getMercProfile(target.id).maxAp / 2,
   );
-  return expectsContact && canHoldInterrupt(unit) ? HELD_INTERRUPT_VALUE : 0;
+  return expectsContact && canHoldInterrupt(unit) && canCoverNearestTarget(unit, targets) ? HELD_INTERRUPT_VALUE : 0;
 }
 
 function scorePosition(state: BattleState, unit: Readonly<BattleUnit>, targets: readonly BattleUnit[]): number {
@@ -168,11 +221,12 @@ function listScoredPlans(
 ): ScoredPlan[] {
   const openingVolleys = listVolleys(state, unit, targets);
   const caution = getCaution(state.turn);
-  const watchers = targets.filter((target) => isOnInterruptWatch(state, target.id));
+  const threats = listWatchThreats(state, targets);
   const paths = [{ steps: [], apCost: 0 }, ...findReachablePaths(state.map, unit, unit.ap, state.units)];
   return paths.flatMap(({ steps, apCost }) => {
     const { x, y } = steps.at(-1) ?? unit;
-    const interruptRisk = scoreInterruptRisk(state, unit, steps, watchers) * INTERRUPT_RISK_WEIGHT * caution;
+    const facing = getFacingDirection(steps.at(-2) ?? unit, { x, y }) ?? unit.facing;
+    const interruptRisk = scoreInterruptRisk(state, unit, steps, threats) * INTERRUPT_RISK_WEIGHT * caution;
     const travelCost = apCost * TRAVEL_AP_WEIGHT + interruptRisk;
     const moves = apCost > 0;
     const moveActions: RivalAction[] = moves ? [{ type: 'move', destination: { x, y } }] : [];
@@ -183,6 +237,7 @@ function listScoredPlans(
           ...unit,
           x,
           y,
+          facing,
           ap: unit.ap - apCost - opening.apCost,
           stance: moves ? 'stand' : unit.stance,
         };
@@ -215,8 +270,9 @@ export function planRivalUnitActions(state: BattleState, unitId: MercId): RivalA
     (leader, plan) => (plan.score > leader.score ? plan : leader),
     { actions: [], score: Number.NEGATIVE_INFINITY },
   );
-  const needsSelection = best.actions.length > 0 && state.activeUnitId !== unitId;
-  return needsSelection ? [{ type: 'select' }, ...best.actions] : best.actions;
+  const actions = best.actions.length > 0 ? best.actions : planWatchTurn(unit, targets);
+  const needsSelection = actions.length > 0 && state.activeUnitId !== unitId;
+  return needsSelection ? [{ type: 'select' }, ...actions] : actions;
 }
 
 export function chooseNextRivalAction(state: BattleState, unitId: MercId): RivalAction | null {

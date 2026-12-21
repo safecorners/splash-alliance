@@ -11,6 +11,7 @@ import {
   getUnit,
   getUnitStats,
   STANCE_AP_COST,
+  TURN_AP_COST,
   type BattleOutcome,
   type BattleState,
   type BattleUnit,
@@ -43,6 +44,7 @@ export interface CommandState {
 export interface CommandStates {
   move: CommandState;
   shoot: CommandState;
+  turn: CommandState;
   stance: CommandState;
   endTurn: CommandState;
 }
@@ -97,7 +99,7 @@ interface CommandButton {
 const HUD_PORTRAIT_SIZE = 64;
 const MVP_PORTRAIT_SIZE = 128;
 const TEAM_LABELS: Readonly<Record<Team, string>> = { ally: 'YOUR SQUAD', rival: 'RIVAL SQUAD' };
-const MODE_LABELS: Readonly<Record<InteractionMode, string>> = { move: '[ MOVE MODE ]', shoot: '[ AIM MODE ]' };
+const MODE_LABELS: Readonly<Record<InteractionMode, string>> = { move: '[ MOVE MODE ]', shoot: '[ AIM MODE ]', turn: '[ TURN MODE ]' };
 const CHIP_BLOCK_LABELS: Readonly<Record<ShotBlockReason, string>> = {
   attacker_soaked: 'SOAKED',
   target_soaked: 'SOAKED',
@@ -107,6 +109,7 @@ const CHIP_BLOCK_LABELS: Readonly<Record<ShotBlockReason, string>> = {
   insufficient_ap: 'NO AP',
 };
 export const MODE_CYCLE_HINT = '우클릭: 이동/조준 전환';
+export const TURN_MODE_HINT = '클릭: 방향 확정';
 const RESULT_TITLES: Readonly<Record<FinishedOutcome, string>> = {
   ally_victory: 'MISSION COMPLETE! (RIVAL SQUAD SOAKED)',
   rival_victory: 'SQUAD SOAKED! (MISSION FAILED)',
@@ -129,6 +132,7 @@ export function describeCommands(snapshot: BattleSnapshot): CommandStates {
   return {
     move: { label: '[ MOVE ]', disabled: locked },
     shoot: { label: `[ SHOOT (${shootAp} AP) ]`, disabled: locked || unit.ap < shootAp },
+    turn: { label: `[ TURN (${TURN_AP_COST} AP) ]`, disabled: locked || unit.ap < TURN_AP_COST },
     stance: { label: `[ ${stanceLabel} (${STANCE_AP_COST} AP) ]`, disabled: locked || unit.ap < STANCE_AP_COST },
     endTurn: { label: '[ END TURN ]', disabled: locked },
   };
@@ -142,7 +146,7 @@ export function describeWatchReadiness(unit: Readonly<BattleUnit>): { ready: boo
   const { callsign, shootAp } = getMercProfile(unit.id);
   return {
     ready: canHoldInterrupt(unit),
-    tooltip: `${callsign} 자동 경계(WATCH): 사격 AP ${shootAp} 이상을 남기고 턴을 끝내면 라이벌 턴에 INTERRUPT! 선제 사격을 예약한다.`,
+    tooltip: `${callsign} 자동 경계(WATCH): 사격 AP ${shootAp} 이상을 남기고 턴을 끝내면 라이벌 턴에 바라보는 전방 180°로 INTERRUPT! 선제 사격을 예약한다.`,
   };
 }
 
@@ -368,17 +372,27 @@ function createCommandPanel(getController: () => BattleController): HudPanel {
   const shoot = createCommandButton('shoot', '우클릭', '조준 모드 (우클릭): 라이벌을 클릭해 사격', () =>
     getController().setMode('shoot'),
   );
+  const turn = createCommandButton('turn', 'L / Q·E', '제자리 방향 전환 (L: 방향 선택, Q·E: 즉시 90° 회전)', () =>
+    getController().toggleTurnMode(),
+  );
   const stance = createCommandButton('stance', 'C', '자세 전환 (C)', () => getController().toggleStance());
   const endTurn = createCommandButton('endTurn', 'Space', '턴 종료 (Space)', () => getController().endPlayerTurn());
   const modePill = createElement('span', { className: 'mode-pill' });
   modePill.setAttribute('role', 'status');
-  const modeRow = createElement('p', { className: 'mode-row' }, [
-    modePill,
-    createElement('span', { className: 'mode-hint', text: MODE_CYCLE_HINT }),
-  ]);
+  const modeHint = createElement('span', { className: 'mode-hint' });
+  const modeRow = createElement('p', { className: 'mode-row' }, [modePill, modeHint]);
   const element = createElement('section', { className: 'hud-panel hud-commands bevel' }, [
     modeRow,
-    ...[move, shoot, stance, endTurn].map((button) => button.element),
+    ...[
+      [move, shoot, turn],
+      [stance, endTurn],
+    ].map((row) =>
+      createElement(
+        'div',
+        { className: 'command-row' },
+        row.map((button) => button.element),
+      ),
+    ),
   ]);
   element.setAttribute('aria-label', '전술 명령');
   return {
@@ -389,14 +403,17 @@ function createCommandPanel(getController: () => BattleController): HudPanel {
       if (modePill.textContent !== modeLabel) {
         modePill.textContent = modeLabel;
       }
+      modeHint.textContent = snapshot.mode === 'turn' ? TURN_MODE_HINT : MODE_CYCLE_HINT;
       modeRow.dataset.mode = snapshot.mode;
       modeRow.dataset.locked = String(isCommandLocked(snapshot));
       move.update(commands.move);
       shoot.update(commands.shoot);
+      turn.update(commands.turn);
       stance.update(commands.stance);
       endTurn.update(commands.endTurn);
       move.element.setAttribute('aria-pressed', String(snapshot.mode === 'move'));
       shoot.element.setAttribute('aria-pressed', String(snapshot.mode === 'shoot'));
+      turn.element.setAttribute('aria-pressed', String(snapshot.mode === 'turn'));
     },
   };
 }

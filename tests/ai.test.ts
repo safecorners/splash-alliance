@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MERC_IDS, type MercId, type PropSlotId } from '../src/assets/manifest';
+import type { Direction } from '../src/assets/spriteRenderer';
 import { chooseNextRivalAction, planRivalUnitActions, type RivalAction } from '../src/game/ai';
 import { calculateShotPreview, getDirectionalCover, type Rng } from '../src/game/combat';
 import { createWaterparkMap, PROP_COVER_LEVELS, type TacticalMap } from '../src/game/mapData';
@@ -14,6 +15,7 @@ import {
   selectUnit,
   isOnInterruptWatch,
   toggleUnitStance,
+  turnUnit,
   type ActionResult,
   type BattleState,
   type BattleUnit,
@@ -61,6 +63,8 @@ function applyAction(state: BattleState, unitId: MercId, action: RivalAction, rn
       return requireState(moveUnit(state, unitId, action.destination, rng));
     case 'crouch':
       return requireState(toggleUnitStance(state, unitId));
+    case 'turn':
+      return requireState(turnUnit(state, unitId, action.direction));
     case 'shoot':
       return requireState(fireWaterGun(state, unitId, action.targetId, rng));
   }
@@ -251,6 +255,45 @@ describe('라이벌 AI 행동 결정', () => {
     expect(playUnit(watched, 'merc_kai', ALWAYS_MISS).state.stats.merc_rex?.shotsFired).toBe(0);
     const advance = requireUnit(playUnit(spent, 'merc_kai', ALWAYS_MISS).state, 'merc_kai');
     expect(Math.abs(advance.x - 5) + Math.abs(advance.y - 9)).toBeLessThanOrEqual(5);
+  });
+
+  it('등을 돌린 WATCH 아군의 사각으로는 접근한다', () => {
+    const positions = {
+      merc_vix: { x: 0, y: 11, soaked: true, dryness: 0 },
+      merc_kai: { x: 3, y: 5, ap: 4 },
+      merc_bruno: { x: 11, y: 0 },
+    };
+    const reach = (facing: Direction) => {
+      const state = createRivalTurn({ ...positions, merc_rex: { x: 5, y: 9, facing } });
+      const finished = playUnit(state, 'merc_kai', ALWAYS_HIT).state;
+      const kai = requireUnit(finished, 'merc_kai');
+      expect(finished.stats.merc_rex?.shotsFired).toBe(0);
+      return Math.abs(kai.x - 5) + Math.abs(kai.y - 9);
+    };
+    expect(reach('SW')).toBeLessThanOrEqual(5);
+    expect(reach('NE')).toBeGreaterThan(5);
+  });
+
+  it('행동을 마친 라이벌은 가장 가까운 아군이 등 뒤에 있으면 몸을 돌려 경계를 유지한다', () => {
+    const positions = {
+      merc_rex: { x: 1, y: 6 },
+      merc_vix: { x: 0, y: 11, soaked: true, dryness: 0 },
+      merc_kai: { x: 11, y: 0 },
+    };
+    const map = createPropMap(['prop_icebox', 8, 6], ['prop_icebox', 10, 6], ['prop_icebox', 9, 5], ['prop_icebox', 9, 7]);
+    const plan = (ap: number, facing: Direction) =>
+      planRivalUnitActions(
+        createRivalTurn({ ...positions, merc_bruno: { x: 9, y: 6, ap, facing, stance: 'crouch' } }, map),
+        'merc_bruno',
+      );
+    expect(plan(5, 'SE')).toEqual([{ type: 'select' }, { type: 'turn', direction: 'NW' }]);
+    expect(plan(4, 'SE')).toEqual([]);
+    expect(plan(5, 'NE')).toEqual([]);
+    const state = createRivalTurn({ ...positions, merc_bruno: { x: 9, y: 6, ap: 5, facing: 'SE', stance: 'crouch' } }, map);
+    const { state: finished, actions } = playUnit(state, 'merc_bruno', ALWAYS_MISS);
+    expect(actions.map(({ type }) => type)).toEqual(['select', 'turn']);
+    expect(requireUnit(finished, 'merc_bruno')).toMatchObject({ facing: 'NW', ap: 4 });
+    expect(isOnInterruptWatch(requireState(endTurn(finished)), 'merc_bruno')).toBe(true);
   });
 
   it('이번 턴에 사격할 수 없지만 접촉이 임박하면 사격 AP를 남겨 경계한다', () => {

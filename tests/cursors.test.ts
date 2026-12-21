@@ -16,6 +16,7 @@ const REACHABLE: CursorHover = { kind: 'ground', reachable: true };
 const UNREACHABLE: CursorHover = { kind: 'ground', reachable: false };
 const HOVERS = [READY_RIVAL, BLOCKED_RIVAL, ALLY, REACHABLE, UNREACHABLE];
 const MODES = ['move', 'shoot'] as const;
+const ALL_MODES = [...MODES, 'turn'] as const;
 const CURSORS: readonly BattleCursor[] = [
   'aim_ready',
   'aim_locked',
@@ -23,6 +24,7 @@ const CURSORS: readonly BattleCursor[] = [
   'move_ok',
   'move_blocked',
   'select_ally',
+  'turn_face',
   'pan_grab',
   'busy',
 ];
@@ -64,8 +66,15 @@ describe('전투 커서 판정', () => {
     }
   });
 
+  it('방향 전환 모드에서는 무엇을 가리키든 나침반 커서를 쓴다', () => {
+    for (const hover of HOVERS) {
+      expect(resolve({ mode: 'turn', hover })).toBe('turn_face');
+      expect(resolve({ mode: 'turn', hover, canAffordShot: false })).toBe('turn_face');
+    }
+  });
+
   it('드래그가 최우선이고 연출·라이벌 턴 잠금이 그다음이다', () => {
-    for (const mode of MODES) {
+    for (const mode of ALL_MODES) {
       for (const hover of HOVERS) {
         expect(resolve({ mode, hover, locked: true })).toBe('busy');
         expect(resolve({ mode, hover, dragging: true })).toBe('pan_grab');

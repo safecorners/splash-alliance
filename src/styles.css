@@ -638,13 +638,17 @@ button:focus-visible {
 
 .hud-commands {
   display: grid;
-  grid-template-columns: repeat(2, 164px);
+  align-content: space-between;
+  gap: 6px;
+}
+
+.command-row {
+  display: flex;
   gap: 6px;
 }
 
 .mode-row {
   display: flex;
-  grid-column: 1 / -1;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -664,6 +668,11 @@ button:focus-visible {
   color: #ffc04d;
 }
 
+.mode-row[data-mode='turn'] .mode-pill {
+  background: #14534f;
+  color: #8ff5ea;
+}
+
 .mode-row[data-locked='true'] .mode-pill {
   background: var(--metal-shadow);
   color: var(--ink-dim);
@@ -675,9 +684,11 @@ button:focus-visible {
 
 .hud-command {
   display: grid;
+  flex: 1 1 auto;
   align-content: center;
-  padding: 2px 4px;
+  padding: 2px 8px;
   line-height: 1.25;
+  white-space: nowrap;
 }
 
 .command-hint {
@@ -841,7 +852,6 @@ button:focus-visible {
 .tutorial-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
   gap: 10px;
 }
 
@@ -1052,8 +1062,45 @@ button:focus-visible {
     grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) auto;
   }
 
-  .hud-commands {
-    grid-template-columns: repeat(2, 150px);
+  .ally-card {
+    gap: 6px;
+    padding: 4px;
+  }
+
+  .hud-command {
+    padding: 2px 4px;
+  }
+
+  .battle-header {
+    gap: 10px;
+  }
+
+  .battle-header .command-button {
+    padding: 2px 4px;
+  }
+
+  .tutorial-overlay {
+    padding: 8px;
+  }
+
+  .tutorial-panel .terminal-bar {
+    padding: 3px 12px;
+  }
+
+  .tutorial-rules {
+    padding: 5px 10px;
+  }
+
+  .tutorial-rule {
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 6px;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  .tutorial-badge {
+    padding: 0 5px;
+    font-size: 12px;
   }
 }
 

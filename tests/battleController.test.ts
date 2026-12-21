@@ -362,3 +362,97 @@ describe('훈련 목표 표시와 난수 주입', () => {
     expect(readUnit('merc_kai').dryness).toBe(85);
   });
 });
+
+describe('제자리 방향 전환 조작', () => {
+  function press(code: string): void {
+    window.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code }));
+    advance(16);
+  }
+
+  it('L로 방향 전환 모드를 켜고 L·Esc·우클릭으로 이동 모드에 돌아온다', () => {
+    start();
+    hover({ x: 4, y: 9 });
+    press('KeyL');
+    expect(controller.getSnapshot().mode).toBe('turn');
+    expect(canvas.dataset.cursor).toBe('turn_face');
+    press('KeyL');
+    expect(controller.getSnapshot().mode).toBe('move');
+    press('KeyL');
+    press('Escape');
+    expect(controller.getSnapshot().mode).toBe('move');
+    press('KeyL');
+    dispatch('contextmenu', { button: 2 });
+    expect(controller.getSnapshot().mode).toBe('move');
+  });
+
+  it('가리킨 타일 쪽 경계 구역을 미리 보여 주고 클릭하면 1 AP로 돌아선다', () => {
+    const battle = start();
+    controller.toggleTurnMode();
+    advance(16);
+    expect(lastScene().turnPreview).toMatchObject({ x: 4, y: 10, facing: 'NE' });
+    hover({ x: 7, y: 10 });
+    advance(16);
+    const preview = lastScene().turnPreview;
+    expect(preview).toMatchObject({ x: 4, y: 10, facing: 'SE' });
+    expect(preview?.zone.length).toBeGreaterThan(0);
+    expect(preview?.zone.every(({ x }) => x >= 4)).toBe(true);
+    expect(controller.getSnapshot().state).toBe(battle);
+    click({ x: 7, y: 10 });
+    expect(controller.getSnapshot()).toMatchObject({ mode: 'move', state: { activeUnitId: 'merc_rex' } });
+    expect(readUnit('merc_rex')).toMatchObject({ x: 4, y: 10, facing: 'SE', ap: 9 });
+    advance(16);
+    expect(lastScene().turnPreview).toBeNull();
+  });
+
+  it('자기 타일을 클릭하면 시계 방향으로 돈다', () => {
+    start();
+    controller.toggleTurnMode();
+    click({ x: 4, y: 10 });
+    expect(readUnit('merc_rex')).toMatchObject({ facing: 'SE', ap: 9 });
+  });
+
+  it('방향 전환 모드에서 라이벌을 클릭해도 쏘지 않고 그쪽을 바라본다', () => {
+    start({ merc_kai: { x: 2, y: 10 } });
+    controller.toggleTurnMode();
+    click({ x: 2, y: 10 });
+    expect(controller.getSnapshot()).toMatchObject({ mode: 'move', busy: false });
+    expect(readUnit('merc_rex')).toMatchObject({ facing: 'NW', ap: 9 });
+  });
+
+  it('Q는 반시계, E는 시계 방향으로 즉시 돌고 현재 모드를 유지한다', () => {
+    start();
+    controller.setMode('shoot');
+    press('KeyE');
+    expect(readUnit('merc_rex')).toMatchObject({ facing: 'SE', ap: 9 });
+    press('KeyQ');
+    press('KeyQ');
+    expect(readUnit('merc_rex')).toMatchObject({ facing: 'NW', ap: 7 });
+    expect(controller.getSnapshot().mode).toBe('shoot');
+    controller.turnActiveUnit('NW');
+    expect(readUnit('merc_rex').ap).toBe(7);
+  });
+
+  it.each(['KeyQ', 'KeyE', 'KeyL'])('AP가 없으면 %s 입력을 거부하고 필요한 AP를 알린다', (code) => {
+    const battle = start({ merc_rex: { ap: 0 } });
+    press(code);
+    expect(controller.getSnapshot()).toMatchObject({ mode: 'move' });
+    expect(controller.getSnapshot().state).toBe(battle);
+    expect(noticeTexts()).toEqual(['NEED 1 AP!']);
+  });
+
+  it('WATCH 라이벌을 가리키거나 칩으로 살피면 전방 경계 구역을 표시한다', () => {
+    start({ merc_kai: { x: 4, y: 6, facing: 'NE' }, merc_bruno: { ap: 0 } });
+    expect(lastScene().rivalWatchZone).toEqual([]);
+    hover({ x: 4, y: 6 });
+    advance(16);
+    expect(lastScene().rivalWatchZone.length).toBeGreaterThan(0);
+    expect(lastScene().rivalWatchZone.every(({ y }) => y <= 6)).toBe(true);
+    dispatch('pointerleave', {});
+    controller.inspectRival('merc_kai');
+    advance(16);
+    expect(lastScene().rivalWatchZone.length).toBeGreaterThan(0);
+    controller.inspectRival('merc_bruno');
+    advance(16);
+    expect(lastScene().rivalWatchZone).toEqual([]);
+  });
+});

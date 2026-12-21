@@ -60,17 +60,19 @@ describe('전술 교범 콘텐츠', () => {
       '시야·사거리에 들거나 쏘려 하면',
       '웅크리기 +2',
       'INTERRUPT! 선제 사격',
+      '바라보는 전방 180° 시야각 안에서만 발동',
+      '등 뒤로 우회하면 피할 수 있다',
       'SOAKED! 건조도 0',
       '적 2명이 전원 다운되면 승리',
     ]);
   });
 
   it('마우스 조작과 모든 단축키를 설명한다', () => {
-    expectPhrases('controls', ['타일 클릭', '라이벌 클릭', '[ SHOOT ]', '명중률·엄폐', '우클릭 이동↔조준 모드 전환', '캔버스 드래그']);
+    expectPhrases('controls', ['타일 클릭', '라이벌 클릭', '[ SHOOT ]', '명중률·엄폐', '우클릭 이동↔조준 모드 전환', 'L Q·E 제자리 방향 전환 1 AP', '캔버스 드래그']);
     const keys = TUTORIAL_SECTIONS.flatMap(({ rules }) => rules)
       .flatMap(({ badges }) => badges)
       .filter(({ kind }) => kind === 'key')
       .map(({ label }) => label);
-    expect(keys).toEqual(['Tab', 'C', 'Space', 'Esc', 'M', 'WASD', '방향키']);
+    expect(keys).toEqual(['Tab', 'C', 'L', 'Q·E', 'Space', 'Esc', 'M', 'WASD', '방향키']);
   });
 });

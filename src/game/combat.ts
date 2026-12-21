@@ -1,6 +1,7 @@
 import type { CoverLevel, MercId } from '../assets/manifest';
+import type { Direction } from '../assets/spriteRenderer';
 import type { GridPoint } from './iso';
-import { getPropAt, type TacticalMap } from './mapData';
+import { getPropAt, isTileBlocked, type TacticalMap } from './mapData';
 import { getMercProfile } from './roster';
 
 export type Team = 'ally' | 'rival';
@@ -44,6 +45,17 @@ export interface ShotResolution {
   targetSoaked: boolean;
 }
 
+export interface DirectionalWatcher extends GridPoint {
+  id: MercId;
+  facing: Direction;
+}
+
+export const FACING_VECTORS: Readonly<Record<Direction, Readonly<GridPoint>>> = {
+  SE: { x: 1, y: 0 },
+  SW: { x: 0, y: 1 },
+  NW: { x: -1, y: 0 },
+  NE: { x: 0, y: -1 },
+};
 export const MIN_HIT_CHANCE = 15;
 export const MAX_HIT_CHANCE = 95;
 export const RANGE_PENALTY_PER_TILE = 10;
@@ -159,6 +171,32 @@ function findBlockReason(
     return 'no_line_of_sight';
   }
   return attacker.ap < shot.apCost ? 'insufficient_ap' : null;
+}
+
+export function isInForwardArc(
+  watcher: Readonly<GridPoint & { facing: Direction }>,
+  target: Readonly<GridPoint>,
+): boolean {
+  const forward = FACING_VECTORS[watcher.facing];
+  return (target.x - watcher.x) * forward.x + (target.y - watcher.y) * forward.y >= 0;
+}
+
+export function getWatchZoneTiles(
+  map: TacticalMap,
+  watcher: Readonly<DirectionalWatcher>,
+  facingOverride: Direction = watcher.facing,
+): GridPoint[] {
+  const { maxRange } = getMercProfile(watcher.id);
+  const facingWatcher = { x: watcher.x, y: watcher.y, facing: facingOverride };
+  return map.tiles
+    .flatMap((row, y) => row.map((_, x): GridPoint => ({ x, y })))
+    .filter(
+      (tile) =>
+        getGridDistance(watcher, tile) <= maxRange &&
+        isInForwardArc(facingWatcher, tile) &&
+        !isTileBlocked(map, tile.x, tile.y) &&
+        hasLineOfSight(map, watcher, tile),
+    );
 }
 
 export function canHoldInterrupt(unit: Readonly<Combatant>): boolean {

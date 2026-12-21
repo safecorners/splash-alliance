@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { MERC_IDS, type MercId, type PropSlotId } from '../src/assets/manifest';
-import { canHoldInterrupt, getInterruptPriority } from '../src/game/combat';
+import type { Direction } from '../src/assets/spriteRenderer';
+import { canHoldInterrupt, getInterruptPriority, getWatchZoneTiles, isInForwardArc } from '../src/game/combat';
 import { createWaterparkMap, PROP_COVER_LEVELS, type TacticalMap } from '../src/game/mapData';
 import { buildSquadDraft } from '../src/game/roster';
 import {
+  CLOCKWISE_DIRECTIONS,
   createBattleState,
   endTurn,
   fireWaterGun,
@@ -11,6 +13,9 @@ import {
   getUnitStats,
   isOnInterruptWatch,
   moveUnit,
+  rotateUnitFacing,
+  TURN_AP_COST,
+  turnUnit,
   type ActionResult,
   type BattleState,
   type BattleUnit,
@@ -235,5 +240,112 @@ describe('사격 직전 대응 인터럽트', () => {
   it('공격 자체가 무효면 인터럽트도 발동하지 않는다', () => {
     const state = createPlayerTurn({ ...duel, merc_rex: { ...duel.merc_rex, ap: 3 } });
     expect(fireWaterGun(state, 'merc_rex', 'merc_kai', ALWAYS_HIT)).toEqual({ ok: false, state, reason: 'insufficient_ap' });
+  });
+});
+
+describe('전방 180° 시야각', () => {
+  it.each([
+    ['SE', { x: 9, y: 5 }, { x: 1, y: 5 }],
+    ['SW', { x: 5, y: 9 }, { x: 5, y: 1 }],
+    ['NW', { x: 1, y: 5 }, { x: 9, y: 5 }],
+    ['NE', { x: 5, y: 1 }, { x: 5, y: 9 }],
+  ] as const)('%s 방향은 정면과 측면을 포함하고 등 뒤를 제외한다', (facing, front, back) => {
+    const watcher = { x: 5, y: 5, facing };
+    const flank = facing === 'SE' || facing === 'NW' ? { x: 5, y: 8 } : { x: 8, y: 5 };
+    expect(isInForwardArc(watcher, front)).toBe(true);
+    expect(isInForwardArc(watcher, flank)).toBe(true);
+    expect(isInForwardArc(watcher, back)).toBe(false);
+  });
+
+  it('경계 구역은 사거리·시야·전방을 모두 만족하는 빈 타일만 담고 방향을 바꿔 미리 볼 수 있다', () => {
+    const map = createPropMap(['prop_icebox', 6, 5], ['prop_umbrella', 5, 7]);
+    const watcher = { id: 'merc_kai', x: 5, y: 5, facing: 'SE' } as const;
+    const zone = getWatchZoneTiles(map, watcher);
+    expect(zone).toContainEqual({ x: 7, y: 5 });
+    expect(zone).toContainEqual({ x: 5, y: 6 });
+    expect(zone).not.toContainEqual({ x: 6, y: 5 });
+    expect(zone).not.toContainEqual({ x: 5, y: 9 });
+    expect(zone.every(({ x, y }) => x >= 5 && Math.abs(x - 5) + Math.abs(y - 5) <= 4)).toBe(true);
+    const flipped = getWatchZoneTiles(map, watcher, 'NW');
+    expect(flipped).toContainEqual({ x: 1, y: 5 });
+    expect(flipped.every(({ x }) => x <= 5)).toBe(true);
+  });
+
+  it('등 뒤로 이동하면 저지되지 않고 전방으로 나서는 순간 저지된다', () => {
+    const moveBehind = (facing: Direction) =>
+      requireSuccess(
+        moveUnit(
+          createPlayerTurn({ merc_rex: { x: 8, y: 6 }, merc_kai: { x: 5, y: 5, ap: 7, facing } }),
+          'merc_rex',
+          { x: 7, y: 5 },
+          ALWAYS_HIT,
+        ),
+      );
+    expect(moveBehind('NW')).toMatchObject({ interrupt: null, interruptedAt: null });
+    expect(moveBehind('SE').interrupt?.watcherId).toBe('merc_kai');
+    const crossing = requireSuccess(
+      moveUnit(
+        createPlayerTurn({ merc_rex: { x: 7, y: 6 }, merc_kai: { x: 5, y: 5, ap: 7, facing: 'NW' } }),
+        'merc_rex',
+        { x: 4, y: 6 },
+        ALWAYS_MISS,
+      ),
+    );
+    expect(crossing.interruptedAt).toEqual({ x: 5, y: 6 });
+  });
+
+  it('등 뒤에서 쏘면 우선권이 높은 경계자도 대응하지 못하고 내 턴 사격은 방향과 무관하다', () => {
+    const shootAt = (facing: Direction) =>
+      requireSuccess(
+        fireWaterGun(
+          createPlayerTurn({
+            merc_rex: { x: 3, y: 5, ap: 6, facing: 'NW' },
+            merc_kai: { x: 5, y: 5, ap: 7, facing },
+          }),
+          'merc_rex',
+          'merc_kai',
+          ALWAYS_HIT,
+        ),
+      );
+    const flanked = shootAt('SE');
+    expect(flanked).toMatchObject({ interrupt: null, resolution: { hit: true } });
+    expect(getUnit(flanked.state, 'merc_rex')).toMatchObject({ facing: 'SE', ap: 2, dryness: 100 });
+    expect(shootAt('NW').interrupt?.watcherId).toBe('merc_kai');
+  });
+});
+
+describe('제자리 방향 전환', () => {
+  it('1 AP로 방향을 바꾸고 기록을 남긴다', () => {
+    const state = createPlayerTurn({ merc_rex: { x: 5, y: 5, facing: 'SE', ap: 6, stance: 'crouch' } });
+    const { state: turned } = requireSuccess(turnUnit(state, 'merc_rex', 'NW'));
+    expect(TURN_AP_COST).toBe(1);
+    expect(getUnit(turned, 'merc_rex')).toMatchObject({ x: 5, y: 5, facing: 'NW', ap: 5, stance: 'crouch' });
+    expect(turned.log.at(-1)?.message).toBe('REX 방향 전환 (NW).');
+  });
+
+  it('이미 바라보는 방향이면 AP와 기록을 쓰지 않는다', () => {
+    const state = createPlayerTurn({ merc_rex: { facing: 'SE', ap: 0 } });
+    const result = requireSuccess(turnUnit(state, 'merc_rex', 'SE'));
+    expect(result.state).toBe(state);
+  });
+
+  it('AP 부족, 상대 턴, 젖은 유닛의 전환을 거부한다', () => {
+    const state = createPlayerTurn({ merc_rex: { facing: 'SE', ap: 0 }, merc_vix: { soaked: true } });
+    expect(turnUnit(state, 'merc_rex', 'SW')).toEqual({ ok: false, state, reason: 'insufficient_ap' });
+    expect(turnUnit(state, 'merc_kai', 'NE')).toEqual({ ok: false, state, reason: 'not_unit_turn' });
+    expect(turnUnit(state, 'merc_vix', 'SW')).toEqual({ ok: false, state, reason: 'unit_soaked' });
+    expect(rotateUnitFacing(state, 1, 'merc_otto')).toEqual({ ok: false, state, reason: 'unknown_unit' });
+  });
+
+  it.each([1, -1] as const)('%i 방향으로 네 번 돌면 4 AP를 쓰고 제자리로 돌아온다', (delta) => {
+    let state = createPlayerTurn({ merc_rex: { facing: 'SE', ap: 6 } });
+    const facings: (Direction | undefined)[] = [];
+    for (let turn = 0; turn < 4; turn += 1) {
+      state = requireSuccess(rotateUnitFacing(state, delta)).state;
+      facings.push(getUnit(state, 'merc_rex')?.facing);
+    }
+    const clockwise = [...CLOCKWISE_DIRECTIONS.slice(1), 'SE'];
+    expect(facings).toEqual(delta === 1 ? clockwise : ['NE', 'NW', 'SW', 'SE']);
+    expect(getUnit(state, 'merc_rex')?.ap).toBe(2);
   });
 });

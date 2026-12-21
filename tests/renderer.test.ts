@@ -10,6 +10,7 @@ import {
   describeShotBadge,
   getCameraOrigin,
   getChestPoint,
+  getFacingPipPixels,
   getFireLine,
   getMuzzlePoint,
   getUnitPose,
@@ -157,5 +158,19 @@ describe('전술 배지와 픽셀 글꼴', () => {
     expect(rectangles.length).toBeGreaterThan(0);
     expect(rectangles.flat().every(Number.isInteger)).toBe(true);
     expect(measurePixelText('MISS!', 2)).toEqual({ width: 58, height: 14 });
+  });
+});
+
+describe('방향 표시', () => {
+  it('화살표 핍은 네 방향의 모서리를 각각 가리킨다', () => {
+    const corners = { SE: { x: 4, y: 4 }, SW: { x: 0, y: 4 }, NE: { x: 4, y: 0 }, NW: { x: 0, y: 0 } } as const;
+    for (const facing of ['SE', 'SW', 'NE', 'NW'] as const) {
+      const pixels = getFacingPipPixels(facing);
+      const neighbors = pixels.filter(
+        ({ x, y }) => Math.abs(x - corners[facing].x) <= 1 && Math.abs(y - corners[facing].y) <= 1,
+      );
+      expect(neighbors).toHaveLength(4);
+      expect(pixels.every(({ x, y }) => x >= 0 && x < 5 && y >= 0 && y < 5)).toBe(true);
+    }
   });
 });

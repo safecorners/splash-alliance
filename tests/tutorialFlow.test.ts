@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { MercId } from '../src/assets/manifest';
 import { chooseNextRivalAction } from '../src/game/ai';
-import { calculateShotPreview, canHoldInterrupt, getDirectionalCover, type Rng } from '../src/game/combat';
+import { calculateShotPreview, canHoldInterrupt, getDirectionalCover, isInForwardArc, type Rng } from '../src/game/combat';
 import { createWaterparkMap, isTileBlocked } from '../src/game/mapData';
 import {
   endTurn,
@@ -15,6 +15,7 @@ import {
   selectAlly,
   selectUnit,
   toggleUnitStance,
+  turnUnit,
   type BattleState,
   type BattleUnit,
 } from '../src/game/state';
@@ -98,6 +99,8 @@ function playRivalTurn(start: BattleState, rng: Rng): RivalTurn {
           commit(result.interrupt.stateAfterInterrupt);
         }
         commit(requireOk(result));
+      } else if (action.type === 'turn') {
+        commit(requireOk(turnUnit(state, id, action.direction)));
       } else {
         commit(requireOk(action.type === 'select' ? selectUnit(state, id) : toggleUnitStance(state, id)));
       }
@@ -139,7 +142,7 @@ describe('부트 캠프 시나리오', () => {
   it('다섯 단계를 순서대로 안내한다', () => {
     expect(TUTORIAL_STEPS.map(({ id }) => id)).toEqual(['move', 'crouch', 'switch', 'shoot', 'interrupt']);
     const copy = TUTORIAL_STEPS.map(({ instruction, tip }) => `${instruction} ${tip}`).join('\n');
-    for (const phrase of ['1 AP', '2 AP', 'CROUCH (2 AP)', '+10%', '-15%', '+2', 'Tab', '우클릭', 'WATCH', 'Space', 'INTERRUPT!']) {
+    for (const phrase of ['1 AP', '2 AP', 'CROUCH (2 AP)', '+10%', '-15%', '+2', 'Tab', '우클릭', 'WATCH', 'Space', 'INTERRUPT!', '전방 180°', 'Q·E']) {
       expect(copy).toContain(phrase);
     }
   });
@@ -158,6 +161,14 @@ describe('부트 캠프 정석 진행', () => {
     const crouched = requireOk(toggleUnitStance(moved));
     expect(getTutorialStep(advanceTutorialProgress(afterMove, moved, crouched))?.id).toBe('switch');
     expect(canHoldInterrupt(readUnit(crouched, 'merc_rex'))).toBe(true);
+  });
+
+  it('목표 타일에 도착한 REX는 NE를 바라보며 BRUNO를 전방 180°에 둔다', () => {
+    const moved = moveRexToGoal(createTutorialBattleState());
+    const rex = readUnit(moved, 'merc_rex');
+    expect(rex.facing).toBe('NE');
+    expect(isInForwardArc(rex, readUnit(moved, 'merc_bruno'))).toBe(true);
+    expect(isInForwardArc({ ...rex, facing: 'SW' }, readUnit(moved, 'merc_bruno'))).toBe(false);
   });
 
   it('KAI로 전환하면 곧바로 BRUNO를 쏠 수 있다', () => {

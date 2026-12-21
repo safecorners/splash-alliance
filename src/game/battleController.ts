@@ -1,6 +1,7 @@
 import type { MercId } from '../assets/manifest';
+import type { Direction } from '../assets/spriteRenderer';
 import { chooseNextRivalAction, type RivalAction } from './ai';
-import { calculateShotPreview, type Rng, type ShotResolution } from './combat';
+import { calculateShotPreview, getWatchZoneTiles, type Rng, type ShotResolution } from './combat';
 import { getCursorCss, resolveBattleCursor, type CursorHover } from './cursors';
 import { getFacingDirection, gridToScreen, isInsideGrid, screenToGrid, type GridPoint, type ScreenPoint } from './iso';
 import { getTileAt } from './mapData';
@@ -21,6 +22,7 @@ import {
   type BattleScene,
   type InteractionMode,
   type RendererAssets,
+  type TurnPreview,
   type TutorialMarker,
   type UnitMotion,
 } from './renderer';
@@ -32,14 +34,21 @@ import {
   getActiveUnit,
   getLivingUnits,
   getReachableTiles,
+  getRotatedDirection,
   getUnit,
+  isOnInterruptWatch,
   moveUnit,
+  rotateUnitFacing,
   selectAlly,
   selectUnit,
   toggleUnitStance,
+  TURN_AP_COST,
+  turnUnit,
+  type ActionResult,
   type BattleState,
   type BattleUnit,
   type InterruptEvent,
+  type RotationStep,
 } from './state';
 
 const STEP_MS = 190;
@@ -97,6 +106,9 @@ export interface BattleController {
   inspectRival(unitId: MercId | null): void;
   focusRival(unitId: MercId): void;
   toggleStance(): void;
+  toggleTurnMode(): void;
+  turnActiveUnit(direction: Direction): void;
+  rotateActiveUnit(delta: RotationStep): void;
   endPlayerTurn(): void;
   setInputPaused(paused: boolean): void;
   setTutorialMarker(marker: TutorialMarker | null): void;
@@ -323,6 +335,11 @@ export function createBattleController(options: BattleControllerOptions): Battle
         commit(result.state);
         return result.ok;
       }
+      case 'turn': {
+        const result = turnUnit(state, unitId, action.direction);
+        commit(result.state);
+        return result.ok;
+      }
       case 'move':
         return animateMove(unitId, action.destination);
       case 'shoot':
@@ -413,6 +430,43 @@ export function createBattleController(options: BattleControllerOptions): Battle
       sound.play('uiDenied');
       pushUnitNotice(active, describeApShortage(getMercProfile(active.id).shootAp));
     }
+  };
+
+  const denyTurn = (): void => {
+    sound.play('uiDenied');
+    pushUnitNotice(getActiveUnit(state), describeApShortage(TURN_AP_COST));
+  };
+
+  const applyTurn = (turn: () => ActionResult): void => {
+    if (!canCommand()) {
+      return;
+    }
+    const result = turn();
+    if (mode === 'turn') {
+      mode = 'move';
+    }
+    if (result.ok) {
+      sound.play('uiClick');
+    } else {
+      denyTurn();
+    }
+    commit(result.state);
+  };
+
+  const turnActiveUnit = (direction: Direction): void =>
+    applyTurn(() => turnUnit(state, state.activeUnitId, direction));
+
+  const rotateActiveUnit = (delta: RotationStep): void => applyTurn(() => rotateUnitFacing(state, delta));
+
+  const toggleTurnMode = (): void => {
+    if (!canCommand()) {
+      return;
+    }
+    if (mode !== 'turn' && getActiveUnit(state).ap < TURN_AP_COST) {
+      denyTurn();
+      return;
+    }
+    setMode(mode === 'turn' ? 'move' : 'turn');
   };
 
   const engageRival = (rival: Readonly<BattleUnit>): void => {
@@ -523,8 +577,35 @@ export function createBattleController(options: BattleControllerOptions): Battle
     );
   };
 
+  const getTurnTile = (): GridPoint | null => {
+    if (!pointer || drag?.moved) {
+      return null;
+    }
+    return pickUnitAt(state, pointer, getCameraOrigin(cameraCenter)) ?? getHoverTarget().tile;
+  };
+
+  const getTurnFacing = (tile: Readonly<GridPoint>): Direction => {
+    const active = getActiveUnit(state);
+    return getFacingDirection(active, tile) ?? getRotatedDirection(active.facing, 1);
+  };
+
+  const describeTurnPreview = (): TurnPreview | null => {
+    if (!canCommand() || mode !== 'turn' || inspectedRivalId) {
+      return null;
+    }
+    const active = getActiveUnit(state);
+    const tile = getTurnTile();
+    const facing = tile ? getTurnFacing(tile) : active.facing;
+    return { x: active.x, y: active.y, facing, zone: getWatchZoneTiles(state.map, active, facing) };
+  };
+
   const handleClick = (): void => {
     if (!canCommand()) {
+      return;
+    }
+    const turnTile = mode === 'turn' ? getTurnTile() : null;
+    if (turnTile) {
+      turnActiveUnit(getTurnFacing(turnTile));
       return;
     }
     const { unit, tile } = getHoverTarget();
@@ -570,7 +651,8 @@ export function createBattleController(options: BattleControllerOptions): Battle
     const { unit, tile } = interactive ? getHoverTarget() : { unit: null, tile: null };
     const reachable = interactive && mode === 'move' ? getReachable() : [];
     const reachesHover = !unit && mode === 'move' && interactive && isReachable(tile);
-    const focusedRival = interactive ? getFocusedRival(unit) : null;
+    const turnPreview = describeTurnPreview();
+    const focusedRival = interactive && !turnPreview ? getFocusedRival(unit) : null;
     return {
       state,
       now,
@@ -597,6 +679,9 @@ export function createBattleController(options: BattleControllerOptions): Battle
             maxRange: getMercProfile(active.id).maxRange,
           }
         : null,
+      turnPreview,
+      rivalWatchZone:
+        focusedRival && isOnInterruptWatch(state, focusedRival.id) ? getWatchZoneTiles(state.map, focusedRival) : [],
       tutorialMarker: interactive ? tutorialMarker : null,
       textScale: canvas.clientWidth >= LARGE_CANVAS_WIDTH ? 1 : 2,
     };
@@ -715,6 +800,12 @@ export function createBattleController(options: BattleControllerOptions): Battle
     if (event.code === 'KeyC') {
       return toggleStance;
     }
+    if (event.code === 'KeyL') {
+      return toggleTurnMode;
+    }
+    if (event.code === 'KeyQ' || event.code === 'KeyE') {
+      return () => rotateActiveUnit(event.code === 'KeyE' ? 1 : -1);
+    }
     return event.code === 'Escape' ? () => setMode('move') : null;
   };
 
@@ -767,6 +858,9 @@ export function createBattleController(options: BattleControllerOptions): Battle
     inspectRival,
     focusRival,
     toggleStance,
+    toggleTurnMode,
+    turnActiveUnit,
+    rotateActiveUnit,
     endPlayerTurn,
     setInputPaused,
     setTutorialMarker: (marker) => (tutorialMarker = marker),

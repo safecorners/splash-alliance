@@ -14,7 +14,7 @@ import { TILE_MOVE_COSTS } from './mapData';
 import type { RendererAssets } from './renderer';
 import { MERC_ROSTER, SQUAD_SIZE } from './roster';
 import type { SoundEngine } from './sound';
-import { STANCE_AP_COST, type BattleState } from './state';
+import { STANCE_AP_COST, TURN_AP_COST, type BattleState } from './state';
 import {
   advanceTutorialProgress,
   createTutorialBattleState,
@@ -130,6 +130,7 @@ export const TUTORIAL_SECTIONS: readonly TutorialSection[] = [
         'WATCH',
         `자동 인터럽트. 사격 AP 이상 남기고 턴을 끝내면 자동 경계. 적이 시야·사거리에 들거나 쏘려 하면 우선권(남은 AP, 웅크리기 +${CROUCH_INTERRUPT_BONUS})에 따라 INTERRUPT! 선제 사격.`,
       ),
+      createRule('rule', '전방 180°', 'WATCH는 바라보는 전방 180° 시야각 안에서만 발동한다. 등 뒤로 우회하면 피할 수 있다.'),
       createRule('rule', 'SOAKED!', `건조도 0이면 다운. 적 ${SQUAD_SIZE}명이 전원 다운되면 승리.`),
     ],
   },
@@ -144,8 +145,9 @@ export const TUTORIAL_SECTIONS: readonly TutorialSection[] = [
       createRule('mouse', '우클릭', '이동↔조준 모드 전환. 커서 모양으로 현재 모드를 확인.'),
       createRule('key', 'Tab', '아군 전환.'),
       createRule('key', 'C', '웅크리기 / 기립.'),
+      createRule('key', ['L', 'Q·E'], `제자리 방향 전환 ${TURN_AP_COST} AP. L로 방향 선택, Q·E로 즉시 90° 회전.`),
       createRule('key', 'Space', '턴 종료.'),
-      createRule('key', 'Esc', '사격 취소 / 교범 닫기.'),
+      createRule('key', 'Esc', '조준·방향 전환 취소 / 교범 닫기.'),
       createRule('key', 'M', '효과음(SFX) 켜기 / 끄기.'),
       createRule('key', ['WASD', '방향키'], '카메라 이동. 캔버스 드래그·휠 버튼 드래그로도 가능.'),
     ],

@@ -17,7 +17,7 @@ import {
   preparePixelContext,
   type Direction,
 } from '../assets/spriteRenderer';
-import type { ShotBlockReason, ShotPreview, Team } from './combat';
+import { FACING_VECTORS, type ShotBlockReason, type ShotPreview, type Team } from './combat';
 import {
   depthKey,
   getFacingDirection,
@@ -54,6 +54,8 @@ const TEXT_RISE = 22;
 const TEAM_RING_HALF_HEIGHTS = [9, 10, 11] as const;
 const BAR_OFFSET_Y = 52;
 const WATCH_TAG_GAP = 4;
+const WATCH_PIP_GAP = 3;
+const FACING_ARROW = { start: 0.45, neck: 0.8, tip: 1.2, shaft: 0.04, head: 0.24, step: 0.02, label: 1.6 } as const;
 const TUTORIAL_MARKER = { pulseMs: 180, unitLift: 70, tileLift: 20, arrowRows: 5 } as const;
 const UNIT_BODY = { halfWidth: 12, height: 44, below: 5 } as const;
 const COLORS = {
@@ -69,6 +71,10 @@ const COLORS = {
   target: '#ff4d5e',
   targetFill: 'rgba(255, 59, 78, 0.32)',
   targetBlocked: '#8a9aa0',
+  turnZone: 'rgba(0, 128, 190, 0.45)',
+  turnZoneEdge: 'rgba(190, 250, 255, 0.7)',
+  rivalZone: 'rgba(255, 70, 50, 0.4)',
+  rivalZoneEdge: 'rgba(255, 176, 77, 0.55)',
   objectiveBright: 'rgba(255, 192, 77, 0.6)',
   objectiveDim: 'rgba(255, 192, 77, 0.35)',
   outline: '#081418',
@@ -79,6 +85,8 @@ const COLORS = {
   cyan: '#5cecff',
 } as const;
 const WATCH_TAG_COLORS: Readonly<Record<Team, string>> = { ally: COLORS.cyan, rival: COLORS.amber };
+const FACING_PIP_ROWS = ['X....', '.X..X', '..X.X', '...XX', '.XXXX'] as const;
+const FACING_PIP_SIZE = FACING_PIP_ROWS.length;
 const STREAM_COLORS = ['#ffffff', '#8df4ff', '#38c6ff'] as const;
 const ANIMATION_FPS: Readonly<Record<MercAction, number>> = { idle: 2, walk: 10, crouch: 2, shoot: 8, soaked: 4 };
 const MUZZLE_OFFSETS: Readonly<Record<Direction, ScreenPoint>> = {
@@ -96,7 +104,7 @@ const BLOCK_LABELS: Readonly<Record<ShotBlockReason, string>> = {
   insufficient_ap: 'NOT ENOUGH AP',
 };
 
-export type InteractionMode = 'move' | 'shoot';
+export type InteractionMode = 'move' | 'shoot' | 'turn';
 
 export interface RendererAssets {
   manifest: AssetManifest;
@@ -150,6 +158,11 @@ export interface TutorialMarker extends GridPoint {
   label?: string;
 }
 
+export interface TurnPreview extends GridPoint {
+  facing: Direction;
+  zone: readonly GridPoint[];
+}
+
 export interface BattleScene {
   state: BattleState;
   now: number;
@@ -162,6 +175,8 @@ export interface BattleScene {
   targets: readonly TargetMark[];
   selectedAllyId: MercId | null;
   badge: ShotBadge | null;
+  turnPreview: TurnPreview | null;
+  rivalWatchZone: readonly GridPoint[];
   tutorialMarker?: TutorialMarker | null;
   textScale: number;
 }
@@ -342,12 +357,27 @@ function outlineTile(
   }
 }
 
+function drawWatchZone(
+  context: CanvasRenderingContext2D,
+  tiles: readonly GridPoint[],
+  colors: { fill: string; edge: string },
+  origin: ScreenPoint,
+): void {
+  for (const tile of tiles) {
+    const center = gridToScreen(tile.x, tile.y, origin);
+    fillTile(context, center, colors.fill);
+    outlineTile(context, center, colors.edge, 1);
+  }
+}
+
 function drawTileHints(context: CanvasRenderingContext2D, scene: BattleScene, origin: ScreenPoint): void {
   for (const tile of scene.reachable) {
     const center = gridToScreen(tile.x, tile.y, origin);
     fillTile(context, center, COLORS.reachable);
     outlineTile(context, center, COLORS.reachable, 1);
   }
+  drawWatchZone(context, scene.rivalWatchZone, { fill: COLORS.rivalZone, edge: COLORS.rivalZoneEdge }, origin);
+  drawWatchZone(context, scene.turnPreview?.zone ?? [], { fill: COLORS.turnZone, edge: COLORS.turnZoneEdge }, origin);
   for (const target of scene.targets) {
     const center = gridToScreen(target.x, target.y, origin);
     if (target.canShoot) {
@@ -463,16 +493,71 @@ export function getWatchTag(state: BattleState, unitId: MercId): { label: string
   return unit && isOnInterruptWatch(state, unitId) ? { label: 'WATCH', color: WATCH_TAG_COLORS[unit.team] } : null;
 }
 
+export function getFacingPipPixels(facing: Direction): GridPoint[] {
+  const last = FACING_PIP_SIZE - 1;
+  const pointsLeft = facing === 'SW' || facing === 'NW';
+  const pointsUp = facing === 'NE' || facing === 'NW';
+  return FACING_PIP_ROWS.flatMap((row, y) =>
+    Array.from(row).flatMap((pixel, x) =>
+      pixel === 'X' ? [{ x: pointsLeft ? last - x : x, y: pointsUp ? last - y : y }] : [],
+    ),
+  );
+}
+
+function drawFacingArrow(
+  context: CanvasRenderingContext2D,
+  preview: Readonly<TurnPreview>,
+  origin: ScreenPoint,
+  scale: number,
+): void {
+  const { start, neck, tip, shaft, head, step, label } = FACING_ARROW;
+  const forward = FACING_VECTORS[preview.facing];
+  const dots: ScreenPoint[] = [];
+  for (let distance = start; distance <= tip; distance += step) {
+    const halfWidth = distance < neck ? shaft : (head * (tip - distance)) / (tip - neck);
+    for (let side = -halfWidth; side <= halfWidth; side += step) {
+      const point = gridToScreen(
+        preview.x + forward.x * distance - forward.y * side,
+        preview.y + forward.y * distance + forward.x * side,
+        origin,
+      );
+      dots.push({ x: Math.round(point.x), y: Math.round(point.y) });
+    }
+  }
+  context.fillStyle = COLORS.outline;
+  dots.forEach(({ x, y }) => context.fillRect(x - 2, y - 2, 5, 5));
+  context.fillStyle = COLORS.path;
+  dots.forEach(({ x, y }) => context.fillRect(x - 1, y - 1, 2, 2));
+  const { width, height } = measurePixelText(preview.facing, scale);
+  const anchor = gridToScreen(preview.x + forward.x * label, preview.y + forward.y * label, origin);
+  drawPixelText(context, preview.facing, anchor.x - width / 2, anchor.y - height / 2, {
+    color: COLORS.cyan,
+    outlineColor: COLORS.outline,
+    scale,
+  });
+}
+
 function drawWatchTags(context: CanvasRenderingContext2D, scene: BattleScene, posedUnits: readonly PosedUnit[]): void {
-  for (const { unit, foot } of posedUnits) {
+  for (const { unit, pose, foot } of posedUnits) {
     const tag = getWatchTag(scene.state, unit.id);
     if (tag) {
-      const { width, height } = measurePixelText(tag.label, scene.textScale);
+      const text = measurePixelText(tag.label, scene.textScale);
+      const { height } = text;
+      const pipOffset = text.width + WATCH_PIP_GAP * scene.textScale;
+      const width = pipOffset + FACING_PIP_SIZE * scene.textScale;
       const left = Math.round(foot.x - width / 2);
       const top = foot.y - BAR_OFFSET_Y - WATCH_TAG_GAP - height;
       context.fillStyle = COLORS.outline;
       context.fillRect(left - 2, top - 2, width + 4, height + 4);
       drawPixelText(context, tag.label, left, top, { color: tag.color, scale: scene.textScale });
+      for (const pixel of getFacingPipPixels(pose.facing)) {
+        context.fillRect(
+          left + pipOffset + pixel.x * scene.textScale,
+          top + (pixel.y + 1) * scene.textScale,
+          scene.textScale,
+          scene.textScale,
+        );
+      }
     }
   }
 }
@@ -673,7 +758,7 @@ function drawTutorialLabel(
   const { pulseMs, unitLift, tileLift, arrowRows } = TUTORIAL_MARKER;
   const destination = scene.path?.steps.at(-1);
   const covered = [destination, scene.badge].some((point) => point && isSameTile(point, marker));
-  if (!marker.label || covered) {
+  if (!marker.label || covered || scene.turnPreview) {
     return;
   }
   const center = gridToScreen(marker.x, marker.y, origin);
@@ -773,6 +858,9 @@ export function renderBattle(context: CanvasRenderingContext2D, assets: Renderer
   drawWatchTags(context, scene, posedUnits);
   if (scene.path) {
     drawPathSteps(context, scene.state.map, scene.path, origin);
+  }
+  if (scene.turnPreview) {
+    drawFacingArrow(context, scene.turnPreview, origin, scene.textScale);
   }
   if (scene.badge) {
     drawFireLine(context, scene, scene.badge, origin);

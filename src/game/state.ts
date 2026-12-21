@@ -4,6 +4,7 @@ import {
   calculateShotPreview,
   canHoldInterrupt,
   getInterruptPriority,
+  isInForwardArc,
   resolveShot,
   type Combatant,
   type Rng,
@@ -96,7 +97,11 @@ interface CancelledShot {
 
 export type ShotResult = ActionResult<CompletedShot | CancelledShot>;
 
+export type RotationStep = 1 | -1;
+
 export const STANCE_AP_COST = 2;
+export const TURN_AP_COST = 1;
+export const CLOCKWISE_DIRECTIONS: readonly Direction[] = ['SE', 'SW', 'NW', 'NE'];
 
 const PHASE_TEAMS: Readonly<Record<TurnPhase, Team>> = { player: 'ally', rival: 'rival' };
 const INTERRUPT_LOG_PREFIX = '⚡ INTERRUPT! ';
@@ -280,7 +285,7 @@ function findInterruptWatcher(
   priorityToBeat = Number.NEGATIVE_INFINITY,
 ): Readonly<BattleUnit> | null {
   const candidates = state.units
-    .filter((unit) => isOnInterruptWatch(state, unit.id))
+    .filter((unit) => isOnInterruptWatch(state, unit.id) && isInForwardArc(unit, intruder))
     .map((watcher) => ({
       watcher,
       priority: getInterruptPriority(watcher),
@@ -400,6 +405,37 @@ export function toggleUnitStance(state: BattleState, unitId: MercId = state.acti
   const toggled = replaceUnit(state, { ...unit, stance, ap: unit.ap - STANCE_AP_COST });
   const stanceLabel = stance === 'crouch' ? '웅크리기' : '일어서기';
   return { ok: true, state: appendLog(toggled, `${getMercProfile(unitId).callsign} ${stanceLabel}.`) };
+}
+
+export function getRotatedDirection(facing: Direction, delta: RotationStep): Direction {
+  const count = CLOCKWISE_DIRECTIONS.length;
+  const index = (CLOCKWISE_DIRECTIONS.indexOf(facing) + delta + count) % count;
+  return CLOCKWISE_DIRECTIONS[index] ?? facing;
+}
+
+export function turnUnit(state: BattleState, unitId: MercId, direction: Direction): ActionResult {
+  const acting = findActingUnit(state, unitId);
+  if (!acting.ok) {
+    return acting;
+  }
+  const { unit } = acting;
+  if (unit.facing === direction) {
+    return { ok: true, state };
+  }
+  if (unit.ap < TURN_AP_COST) {
+    return reject(state, 'insufficient_ap');
+  }
+  const turned = replaceUnit(state, { ...unit, facing: direction, ap: unit.ap - TURN_AP_COST });
+  return { ok: true, state: appendLog(turned, `${getMercProfile(unitId).callsign} 방향 전환 (${direction}).`) };
+}
+
+export function rotateUnitFacing(
+  state: BattleState,
+  delta: RotationStep,
+  unitId: MercId = state.activeUnitId,
+): ActionResult {
+  const unit = getUnit(state, unitId);
+  return unit ? turnUnit(state, unitId, getRotatedDirection(unit.facing, delta)) : reject(state, 'unknown_unit');
 }
 
 export function fireWaterGun(state: BattleState, attackerId: MercId, targetId: MercId, rng?: Rng): ShotResult {

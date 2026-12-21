@@ -7,6 +7,7 @@ export type BattleCursor =
   | 'move_ok'
   | 'move_blocked'
   | 'select_ally'
+  | 'turn_face'
   | 'pan_grab'
   | 'busy';
 
@@ -60,6 +61,9 @@ export function resolveBattleCursor(context: BattleCursorContext): BattleCursor 
   }
   if (locked) {
     return 'busy';
+  }
+  if (mode === 'turn') {
+    return 'turn_face';
   }
   if (hover.kind === 'rival') {
     return hover.canShoot ? 'aim_locked' : 'aim_blocked';
@@ -152,6 +156,27 @@ function paintAllyBracket(canvas: PixelCanvas): void {
   }
 }
 
+function paintCompassEye(canvas: PixelCanvas): void {
+  for (let row = 0; row < 5; row += 1) {
+    const span = (row + 1) * 2;
+    canvas.rect(CENTER - row - 1, 1 + row, span, 1, GOLD);
+    canvas.rect(CENTER - row - 1, 30 - row, span, 1, GOLD);
+    canvas.rect(1 + row, CENTER - row - 1, 1, span, GOLD);
+    canvas.rect(30 - row, CENTER - row - 1, 1, span, GOLD);
+  }
+  for (const [offset, span] of [
+    [4, 3],
+    [3, 5],
+    [2, 7],
+    [1, 8],
+  ] as const) {
+    canvas.rect(CENTER - span, CENTER - offset, span * 2, 1, WHITE);
+    canvas.rect(CENTER - span, CENTER + offset - 1, span * 2, 1, WHITE);
+  }
+  canvas.ring(3.6, 0, CYAN);
+  canvas.rect(CENTER - 1, CENTER - 1, 2, 2, INK);
+}
+
 function paintGrabbingHand(canvas: PixelCanvas): void {
   for (const [column, top] of [
     [8, 9],
@@ -231,6 +256,7 @@ const CURSOR_ART: Readonly<Record<BattleCursor, CursorArt>> = {
     ],
   },
   select_ally: { hotspot: [CENTER, CENTER], fallback: 'pointer', frames: [paintAllyBracket] },
+  turn_face: { hotspot: [CENTER, CENTER], fallback: 'crosshair', frames: [paintCompassEye] },
   pan_grab: { hotspot: [CENTER, CENTER], fallback: 'grabbing', frames: [paintGrabbingHand] },
   busy: { hotspot: [CENTER, CENTER], fallback: 'wait', frames: [paintHourglass] },
 };
@@ -289,6 +315,7 @@ const CURSOR_FRAMES: Readonly<Record<BattleCursor, readonly string[]>> = {
   move_ok: buildCursorFrames(CURSOR_ART.move_ok),
   move_blocked: buildCursorFrames(CURSOR_ART.move_blocked),
   select_ally: buildCursorFrames(CURSOR_ART.select_ally),
+  turn_face: buildCursorFrames(CURSOR_ART.turn_face),
   pan_grab: buildCursorFrames(CURSOR_ART.pan_grab),
   busy: buildCursorFrames(CURSOR_ART.busy),
 };
