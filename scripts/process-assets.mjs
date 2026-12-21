@@ -26,6 +26,7 @@ import {
   resizeNearest,
   round,
   scaleNearest,
+  sliceAdaptiveGrid,
   sliceGridCell,
   trimToContent,
 } from './lib/pipeline-core.mjs';
@@ -82,21 +83,17 @@ async function collectMercCells(rawSource, spec) {
   if (rawSource.type === 'sheet') {
     const cleaned = cleanRaster(await readRaster(rawSource.paths[0]), spec);
     cleanupStats.push(cleaned.stats);
+    const grid = sliceAdaptiveGrid(cleaned.raster, spec.rawGrid.columns, spec.rawGrid.rows, spec.cellInset);
     for (const action of spec.actions) {
-      cells[action.name] = action.columns.map((column) =>
-        trimToContent(
-          sliceGridCell(cleaned.raster, spec.rawGrid.columns, spec.rawGrid.rows, column, action.row, spec.cellInset),
-        ),
-      );
+      cells[action.name] = action.columns.map((column) => trimToContent(grid[action.row][column]));
     }
     return { cells, cleanupStats };
   }
   for (const [actionIndex, action] of spec.actions.entries()) {
     const cleaned = cleanRaster(await readRaster(rawSource.paths[actionIndex]), spec);
     cleanupStats.push(cleaned.stats);
-    cells[action.name] = action.columns.map((column) =>
-      trimToContent(sliceGridCell(cleaned.raster, spec.rawGrid.columns, 1, column, 0, spec.cellInset)),
-    );
+    const [rowCells] = sliceAdaptiveGrid(cleaned.raster, spec.rawGrid.columns, 1, spec.cellInset);
+    cells[action.name] = action.columns.map((column) => trimToContent(rowCells[column]));
   }
   return { cells, cleanupStats };
 }

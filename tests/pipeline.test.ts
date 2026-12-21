@@ -17,6 +17,7 @@ import {
   measureTileSeam,
   removeBackground,
   resizeNearest,
+  sliceAdaptiveGrid,
 } from '../scripts/lib/pipeline-core.mjs';
 import { readRaster } from '../scripts/lib/png-io.mjs';
 import {
@@ -171,6 +172,34 @@ describe('최근접 이웃 축소', () => {
     setPixel(raster, 3, 2, [1, 2, 3, 255]);
     const roundTrip = resizeNearest(resizeNearest(raster, 12, 9), 4, 3);
     expect(Array.from(roundTrip.data)).toEqual(Array.from(raster.data));
+  });
+});
+
+describe('적응형 그리드 슬라이싱', () => {
+  it('행 간격이 균등하지 않은 시트도 투명 여백을 찾아 잘림 없이 분할한다', () => {
+    const sheet = createRaster(120, 150);
+    const rowTops = [6, 36, 62, 86, 114];
+    const spriteWidth = 20;
+    const spriteHeight = 22;
+    for (const top of rowTops) {
+      for (let column = 0; column < 3; column += 1) {
+        fillRect(sheet, 10 + column * 38, top, spriteWidth, spriteHeight, RED);
+      }
+    }
+    const grid = sliceAdaptiveGrid(sheet, 3, 5, 2);
+    expect(grid).toHaveLength(5);
+    for (let row = 0; row < 5; row += 1) {
+      const rowCells = grid[row];
+      expect(rowCells).toHaveLength(3);
+      for (let column = 0; column < 3; column += 1) {
+        const cell = rowCells?.[column];
+        expect(cell).toBeDefined();
+        const bounds = cell ? opaqueBounds(cell) : null;
+        expect(bounds).not.toBeNull();
+        expect(bounds?.width).toBe(spriteWidth);
+        expect(bounds?.height).toBe(spriteHeight);
+      }
+    }
   });
 });
 

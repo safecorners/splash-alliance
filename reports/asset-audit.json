@@ -25,13 +25,13 @@
     ]
   },
   "summary": {
-    "candidateCount": 21,
+    "candidateCount": 23,
     "activeSources": {
-      "merc_rex_se": "nb3",
+      "merc_rex_se": "gpt-image",
       "merc_rex_ne": "gpt-image",
       "merc_vix_se": "gpt-image",
       "merc_vix_ne": "gpt-image",
-      "merc_kai_se": "nb3",
+      "merc_kai_se": "gpt-image",
       "merc_kai_ne": "gpt-image",
       "merc_bruno_se": "gpt-image",
       "merc_bruno_ne": "gpt-image",
@@ -214,8 +214,8 @@
           {
             "action": "shoot",
             "index": 1,
-            "opaquePixels": 774,
-            "coverage": 0.189,
+            "opaquePixels": 771,
+            "coverage": 0.188,
             "width": 45,
             "height": 49,
             "bottomY": 56,
@@ -223,7 +223,7 @@
               0,
               0
             ],
-            "clippedPixels": 27
+            "clippedPixels": 32
           },
           {
             "action": "shoot",
@@ -987,6 +987,220 @@
       }
     },
     "gpt-image": {
+      "merc_rex_se": {
+        "raw": [
+          "assets/raw/gpt-image/merc_rex_se.png"
+        ],
+        "output": "public/assets/candidates/gpt-image/merc_rex_se.png",
+        "scale": 0.2358,
+        "cleanup": [
+          {
+            "mode": "chromaKey",
+            "removed": 1276388,
+            "enclosedRemoved": 1074,
+            "fringeErased": 5781,
+            "fringeCorrected": 8699,
+            "huePurged": 66,
+            "specks": 23
+          }
+        ],
+        "kind": "merc",
+        "frameCount": 13,
+        "validFrameCount": 13,
+        "emptyFrames": [],
+        "maxHeightDeltaPx": 11,
+        "heightJumps": [],
+        "medianCoverage": 0.192,
+        "coverageOutliers": [],
+        "anchorMisaligned": [],
+        "diamondMask": null,
+        "seam": null,
+        "issues": [],
+        "frames": [
+          {
+            "action": "idle",
+            "index": 0,
+            "opaquePixels": 765,
+            "coverage": 0.187,
+            "width": 31,
+            "height": 50,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "idle",
+            "index": 1,
+            "opaquePixels": 759,
+            "coverage": 0.185,
+            "width": 31,
+            "height": 50,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "walk",
+            "index": 0,
+            "opaquePixels": 750,
+            "coverage": 0.183,
+            "width": 32,
+            "height": 50,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "walk",
+            "index": 1,
+            "opaquePixels": 744,
+            "coverage": 0.182,
+            "width": 32,
+            "height": 50,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "walk",
+            "index": 2,
+            "opaquePixels": 753,
+            "coverage": 0.184,
+            "width": 32,
+            "height": 50,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "walk",
+            "index": 3,
+            "opaquePixels": 752,
+            "coverage": 0.184,
+            "width": 32,
+            "height": 50,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "crouch",
+            "index": 0,
+            "opaquePixels": 828,
+            "coverage": 0.202,
+            "width": 35,
+            "height": 39,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "crouch",
+            "index": 1,
+            "opaquePixels": 809,
+            "coverage": 0.198,
+            "width": 34,
+            "height": 40,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "shoot",
+            "index": 0,
+            "opaquePixels": 785,
+            "coverage": 0.192,
+            "width": 34,
+            "height": 48,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "shoot",
+            "index": 1,
+            "opaquePixels": 833,
+            "coverage": 0.203,
+            "width": 46,
+            "height": 48,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 23
+          },
+          {
+            "action": "shoot",
+            "index": 2,
+            "opaquePixels": 848,
+            "coverage": 0.207,
+            "width": 36,
+            "height": 48,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "soaked",
+            "index": 0,
+            "opaquePixels": 897,
+            "coverage": 0.219,
+            "width": 34,
+            "height": 50,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "soaked",
+            "index": 1,
+            "opaquePixels": 961,
+            "coverage": 0.235,
+            "width": 49,
+            "height": 39,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          }
+        ]
+      },
       "merc_rex_ne": {
         "raw": [
           "assets/raw/gpt-image/merc_rex_ne.png"
@@ -1360,8 +1574,8 @@
           {
             "action": "shoot",
             "index": 1,
-            "opaquePixels": 723,
-            "coverage": 0.177,
+            "opaquePixels": 722,
+            "coverage": 0.176,
             "width": 47,
             "height": 48,
             "bottomY": 56,
@@ -1369,7 +1583,7 @@
               0,
               0
             ],
-            "clippedPixels": 26
+            "clippedPixels": 29
           },
           {
             "action": "shoot",
@@ -1620,6 +1834,220 @@
             "coverage": 0.191,
             "width": 46,
             "height": 35,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          }
+        ]
+      },
+      "merc_kai_se": {
+        "raw": [
+          "assets/raw/gpt-image/merc_kai_se.png"
+        ],
+        "output": "public/assets/candidates/gpt-image/merc_kai_se.png",
+        "scale": 0.2193,
+        "cleanup": [
+          {
+            "mode": "chromaKey",
+            "removed": 1210867,
+            "enclosedRemoved": 2024,
+            "fringeErased": 6147,
+            "fringeCorrected": 19307,
+            "huePurged": 0,
+            "specks": 26
+          }
+        ],
+        "kind": "merc",
+        "frameCount": 13,
+        "validFrameCount": 13,
+        "emptyFrames": [],
+        "maxHeightDeltaPx": 12,
+        "heightJumps": [],
+        "medianCoverage": 0.206,
+        "coverageOutliers": [],
+        "anchorMisaligned": [],
+        "diamondMask": null,
+        "seam": null,
+        "issues": [],
+        "frames": [
+          {
+            "action": "idle",
+            "index": 0,
+            "opaquePixels": 844,
+            "coverage": 0.206,
+            "width": 35,
+            "height": 50,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "idle",
+            "index": 1,
+            "opaquePixels": 844,
+            "coverage": 0.206,
+            "width": 36,
+            "height": 49,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "walk",
+            "index": 0,
+            "opaquePixels": 854,
+            "coverage": 0.208,
+            "width": 39,
+            "height": 50,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "walk",
+            "index": 1,
+            "opaquePixels": 770,
+            "coverage": 0.188,
+            "width": 31,
+            "height": 49,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "walk",
+            "index": 2,
+            "opaquePixels": 838,
+            "coverage": 0.205,
+            "width": 38,
+            "height": 49,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "walk",
+            "index": 3,
+            "opaquePixels": 774,
+            "coverage": 0.189,
+            "width": 29,
+            "height": 50,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "crouch",
+            "index": 0,
+            "opaquePixels": 769,
+            "coverage": 0.188,
+            "width": 37,
+            "height": 35,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "crouch",
+            "index": 1,
+            "opaquePixels": 776,
+            "coverage": 0.189,
+            "width": 37,
+            "height": 36,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "shoot",
+            "index": 0,
+            "opaquePixels": 852,
+            "coverage": 0.208,
+            "width": 42,
+            "height": 50,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "shoot",
+            "index": 1,
+            "opaquePixels": 859,
+            "coverage": 0.21,
+            "width": 47,
+            "height": 49,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 9
+          },
+          {
+            "action": "shoot",
+            "index": 2,
+            "opaquePixels": 868,
+            "coverage": 0.212,
+            "width": 47,
+            "height": 50,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 6
+          },
+          {
+            "action": "soaked",
+            "index": 0,
+            "opaquePixels": 902,
+            "coverage": 0.22,
+            "width": 44,
+            "height": 53,
+            "bottomY": 56,
+            "anchorOffset": [
+              0,
+              0
+            ],
+            "clippedPixels": 0
+          },
+          {
+            "action": "soaked",
+            "index": 1,
+            "opaquePixels": 923,
+            "coverage": 0.225,
+            "width": 44,
+            "height": 41,
             "bottomY": 56,
             "anchorOffset": [
               0,
@@ -2002,8 +2430,8 @@
           {
             "action": "shoot",
             "index": 1,
-            "opaquePixels": 1340,
-            "coverage": 0.327,
+            "opaquePixels": 1342,
+            "coverage": 0.328,
             "width": 55,
             "height": 51,
             "bottomY": 56,
@@ -2011,7 +2439,7 @@
               0,
               0
             ],
-            "clippedPixels": 64
+            "clippedPixels": 70
           },
           {
             "action": "shoot",
@@ -2419,16 +2847,16 @@
   },
   "active": {
     "merc_rex_se": {
-      "selected": "nb3",
-      "active": "nb3",
+      "selected": "gpt-image",
+      "active": "gpt-image",
       "fellBack": false,
       "kind": "merc",
       "frameCount": 13,
       "validFrameCount": 13,
       "emptyFrames": [],
-      "maxHeightDeltaPx": 12,
+      "maxHeightDeltaPx": 11,
       "heightJumps": [],
-      "medianCoverage": 0.175,
+      "medianCoverage": 0.192,
       "coverageOutliers": [],
       "anchorMisaligned": [],
       "diamondMask": null,
@@ -2438,9 +2866,9 @@
         {
           "action": "idle",
           "index": 0,
-          "opaquePixels": 716,
-          "coverage": 0.175,
-          "width": 29,
+          "opaquePixels": 765,
+          "coverage": 0.187,
+          "width": 31,
           "height": 50,
           "bottomY": 56,
           "anchorOffset": [
@@ -2452,9 +2880,9 @@
         {
           "action": "idle",
           "index": 1,
-          "opaquePixels": 716,
-          "coverage": 0.175,
-          "width": 29,
+          "opaquePixels": 759,
+          "coverage": 0.185,
+          "width": 31,
           "height": 50,
           "bottomY": 56,
           "anchorOffset": [
@@ -2466,9 +2894,9 @@
         {
           "action": "walk",
           "index": 0,
-          "opaquePixels": 695,
-          "coverage": 0.17,
-          "width": 30,
+          "opaquePixels": 750,
+          "coverage": 0.183,
+          "width": 32,
           "height": 50,
           "bottomY": 56,
           "anchorOffset": [
@@ -2480,10 +2908,10 @@
         {
           "action": "walk",
           "index": 1,
-          "opaquePixels": 693,
-          "coverage": 0.169,
-          "width": 30,
-          "height": 49,
+          "opaquePixels": 744,
+          "coverage": 0.182,
+          "width": 32,
+          "height": 50,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -2494,9 +2922,9 @@
         {
           "action": "walk",
           "index": 2,
-          "opaquePixels": 698,
-          "coverage": 0.17,
-          "width": 30,
+          "opaquePixels": 753,
+          "coverage": 0.184,
+          "width": 32,
           "height": 50,
           "bottomY": 56,
           "anchorOffset": [
@@ -2508,9 +2936,9 @@
         {
           "action": "walk",
           "index": 3,
-          "opaquePixels": 693,
-          "coverage": 0.169,
-          "width": 30,
+          "opaquePixels": 752,
+          "coverage": 0.184,
+          "width": 32,
           "height": 50,
           "bottomY": 56,
           "anchorOffset": [
@@ -2522,10 +2950,10 @@
         {
           "action": "crouch",
           "index": 0,
-          "opaquePixels": 721,
-          "coverage": 0.176,
-          "width": 33,
-          "height": 38,
+          "opaquePixels": 828,
+          "coverage": 0.202,
+          "width": 35,
+          "height": 39,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -2536,10 +2964,10 @@
         {
           "action": "crouch",
           "index": 1,
-          "opaquePixels": 718,
-          "coverage": 0.175,
-          "width": 33,
-          "height": 38,
+          "opaquePixels": 809,
+          "coverage": 0.198,
+          "width": 34,
+          "height": 40,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -2550,10 +2978,10 @@
         {
           "action": "shoot",
           "index": 0,
-          "opaquePixels": 740,
-          "coverage": 0.181,
-          "width": 33,
-          "height": 49,
+          "opaquePixels": 785,
+          "coverage": 0.192,
+          "width": 34,
+          "height": 48,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -2564,10 +2992,10 @@
         {
           "action": "shoot",
           "index": 1,
-          "opaquePixels": 774,
-          "coverage": 0.189,
-          "width": 45,
-          "height": 49,
+          "opaquePixels": 833,
+          "coverage": 0.203,
+          "width": 46,
+          "height": 48,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -2578,9 +3006,9 @@
         {
           "action": "shoot",
           "index": 2,
-          "opaquePixels": 771,
-          "coverage": 0.188,
-          "width": 34,
+          "opaquePixels": 848,
+          "coverage": 0.207,
+          "width": 36,
           "height": 48,
           "bottomY": 56,
           "anchorOffset": [
@@ -2592,10 +3020,10 @@
         {
           "action": "soaked",
           "index": 0,
-          "opaquePixels": 737,
-          "coverage": 0.18,
-          "width": 30,
-          "height": 49,
+          "opaquePixels": 897,
+          "coverage": 0.219,
+          "width": 34,
+          "height": 50,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -2606,10 +3034,10 @@
         {
           "action": "soaked",
           "index": 1,
-          "opaquePixels": 849,
-          "coverage": 0.207,
-          "width": 46,
-          "height": 37,
+          "opaquePixels": 961,
+          "coverage": 0.235,
+          "width": 49,
+          "height": 39,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -2966,8 +3394,8 @@
         {
           "action": "shoot",
           "index": 1,
-          "opaquePixels": 723,
-          "coverage": 0.177,
+          "opaquePixels": 722,
+          "coverage": 0.176,
           "width": 47,
           "height": 48,
           "bottomY": 56,
@@ -3223,8 +3651,8 @@
       ]
     },
     "merc_kai_se": {
-      "selected": "nb3",
-      "active": "nb3",
+      "selected": "gpt-image",
+      "active": "gpt-image",
       "fellBack": false,
       "kind": "merc",
       "frameCount": 13,
@@ -3232,7 +3660,7 @@
       "emptyFrames": [],
       "maxHeightDeltaPx": 12,
       "heightJumps": [],
-      "medianCoverage": 0.19,
+      "medianCoverage": 0.206,
       "coverageOutliers": [],
       "anchorMisaligned": [],
       "diamondMask": null,
@@ -3242,9 +3670,9 @@
         {
           "action": "idle",
           "index": 0,
-          "opaquePixels": 777,
-          "coverage": 0.19,
-          "width": 36,
+          "opaquePixels": 844,
+          "coverage": 0.206,
+          "width": 35,
           "height": 50,
           "bottomY": 56,
           "anchorOffset": [
@@ -3256,10 +3684,10 @@
         {
           "action": "idle",
           "index": 1,
-          "opaquePixels": 736,
-          "coverage": 0.18,
-          "width": 34,
-          "height": 48,
+          "opaquePixels": 844,
+          "coverage": 0.206,
+          "width": 36,
+          "height": 49,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -3270,36 +3698,8 @@
         {
           "action": "walk",
           "index": 0,
-          "opaquePixels": 811,
-          "coverage": 0.198,
-          "width": 40,
-          "height": 50,
-          "bottomY": 56,
-          "anchorOffset": [
-            0,
-            0
-          ],
-          "clippedPixels": 0
-        },
-        {
-          "action": "walk",
-          "index": 1,
-          "opaquePixels": 782,
-          "coverage": 0.191,
-          "width": 33,
-          "height": 51,
-          "bottomY": 56,
-          "anchorOffset": [
-            0,
-            0
-          ],
-          "clippedPixels": 0
-        },
-        {
-          "action": "walk",
-          "index": 2,
-          "opaquePixels": 797,
-          "coverage": 0.195,
+          "opaquePixels": 854,
+          "coverage": 0.208,
           "width": 39,
           "height": 50,
           "bottomY": 56,
@@ -3311,11 +3711,39 @@
         },
         {
           "action": "walk",
+          "index": 1,
+          "opaquePixels": 770,
+          "coverage": 0.188,
+          "width": 31,
+          "height": 49,
+          "bottomY": 56,
+          "anchorOffset": [
+            0,
+            0
+          ],
+          "clippedPixels": 0
+        },
+        {
+          "action": "walk",
+          "index": 2,
+          "opaquePixels": 838,
+          "coverage": 0.205,
+          "width": 38,
+          "height": 49,
+          "bottomY": 56,
+          "anchorOffset": [
+            0,
+            0
+          ],
+          "clippedPixels": 0
+        },
+        {
+          "action": "walk",
           "index": 3,
-          "opaquePixels": 759,
-          "coverage": 0.185,
+          "opaquePixels": 774,
+          "coverage": 0.189,
           "width": 29,
-          "height": 51,
+          "height": 50,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -3326,10 +3754,10 @@
         {
           "action": "crouch",
           "index": 0,
-          "opaquePixels": 754,
-          "coverage": 0.184,
-          "width": 36,
-          "height": 36,
+          "opaquePixels": 769,
+          "coverage": 0.188,
+          "width": 37,
+          "height": 35,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -3340,10 +3768,10 @@
         {
           "action": "crouch",
           "index": 1,
-          "opaquePixels": 756,
-          "coverage": 0.185,
+          "opaquePixels": 776,
+          "coverage": 0.189,
           "width": 37,
-          "height": 37,
+          "height": 36,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -3354,8 +3782,8 @@
         {
           "action": "shoot",
           "index": 0,
-          "opaquePixels": 790,
-          "coverage": 0.193,
+          "opaquePixels": 852,
+          "coverage": 0.208,
           "width": 42,
           "height": 50,
           "bottomY": 56,
@@ -3368,10 +3796,10 @@
         {
           "action": "shoot",
           "index": 1,
-          "opaquePixels": 808,
-          "coverage": 0.197,
-          "width": 46,
-          "height": 50,
+          "opaquePixels": 859,
+          "coverage": 0.21,
+          "width": 47,
+          "height": 49,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -3382,9 +3810,9 @@
         {
           "action": "shoot",
           "index": 2,
-          "opaquePixels": 809,
-          "coverage": 0.198,
-          "width": 46,
+          "opaquePixels": 868,
+          "coverage": 0.212,
+          "width": 47,
           "height": 50,
           "bottomY": 56,
           "anchorOffset": [
@@ -3396,10 +3824,10 @@
         {
           "action": "soaked",
           "index": 0,
-          "opaquePixels": 733,
-          "coverage": 0.179,
-          "width": 36,
-          "height": 50,
+          "opaquePixels": 902,
+          "coverage": 0.22,
+          "width": 44,
+          "height": 53,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -3410,10 +3838,10 @@
         {
           "action": "soaked",
           "index": 1,
-          "opaquePixels": 756,
-          "coverage": 0.185,
-          "width": 42,
-          "height": 38,
+          "opaquePixels": 923,
+          "coverage": 0.225,
+          "width": 44,
+          "height": 41,
           "bottomY": 56,
           "anchorOffset": [
             0,
@@ -3770,8 +4198,8 @@
         {
           "action": "shoot",
           "index": 1,
-          "opaquePixels": 1340,
-          "coverage": 0.327,
+          "opaquePixels": 1342,
+          "coverage": 0.328,
           "width": 55,
           "height": 51,
           "bottomY": 56,

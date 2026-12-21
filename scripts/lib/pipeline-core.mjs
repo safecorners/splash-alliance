@@ -329,6 +329,113 @@ export function sliceGridCell(raster, columns, rows, column, row, inset = 0) {
   return cropRaster(raster, rect.x, rect.y, rect.width, rect.height);
 }
 
+function countOpaquePerRow(raster, left, right) {
+  const counts = new Int32Array(raster.height);
+  for (let y = 0; y < raster.height; y += 1) {
+    let count = 0;
+    for (let x = left; x < right; x += 1) {
+      if (getAlpha(raster, x, y) > 0) {
+        count += 1;
+      }
+    }
+    counts[y] = count;
+  }
+  return counts;
+}
+
+function countOpaquePerColumn(raster, top, bottom) {
+  const counts = new Int32Array(raster.width);
+  for (let x = 0; x < raster.width; x += 1) {
+    let count = 0;
+    for (let y = top; y < bottom; y += 1) {
+      if (getAlpha(raster, x, y) > 0) {
+        count += 1;
+      }
+    }
+    counts[x] = count;
+  }
+  return counts;
+}
+
+function findZeroRuns(counts, start, end) {
+  const runs = [];
+  let cursor = start;
+  while (cursor <= end) {
+    if (counts[cursor] !== 0) {
+      cursor += 1;
+      continue;
+    }
+    const runStart = cursor;
+    while (cursor <= end && counts[cursor] === 0) {
+      cursor += 1;
+    }
+    const runEnd = cursor - 1;
+    runs.push({
+      start: runStart,
+      end: runEnd,
+      length: runEnd - runStart + 1,
+      mid: Math.floor((runStart + runEnd) / 2),
+    });
+  }
+  return runs;
+}
+
+function chooseBoundary(counts, nominal, start, end) {
+  const runs = findZeroRuns(counts, start, end);
+  if (runs.length > 0) {
+    runs.sort((a, b) => b.length - a.length || Math.abs(a.mid - nominal) - Math.abs(b.mid - nominal));
+    return runs[0].mid;
+  }
+  let bestPos = nominal;
+  let bestValue = counts[nominal];
+  for (let pos = start; pos <= end; pos += 1) {
+    const value = counts[pos];
+    if (value < bestValue || (value === bestValue && Math.abs(pos - nominal) < Math.abs(bestPos - nominal))) {
+      bestValue = value;
+      bestPos = pos;
+    }
+  }
+  return bestPos;
+}
+
+export function detectAxisCuts(counts, divisions) {
+  const total = counts.length;
+  const cuts = [0];
+  const cellSize = total / divisions;
+  const radius = Math.max(1, Math.floor(cellSize * 0.35));
+  for (let index = 1; index < divisions; index += 1) {
+    const nominal = Math.round(index * cellSize);
+    const start = Math.max(cuts[index - 1] + 1, nominal - radius);
+    const end = Math.min(total - 2, nominal + radius);
+    cuts.push(start <= end ? chooseBoundary(counts, nominal, start, end) : nominal);
+  }
+  cuts.push(total);
+  return cuts;
+}
+
+export function sliceAdaptiveGrid(raster, columns, rows, inset = 0) {
+  const rowCuts = rows > 1 ? detectAxisCuts(countOpaquePerRow(raster, 0, raster.width), rows) : [0, raster.height];
+  const grid = [];
+  for (let row = 0; row < rows; row += 1) {
+    const rawTop = rowCuts[row];
+    const rawBottom = rowCuts[row + 1];
+    const top = row === 0 ? Math.min(rawBottom - 1, rawTop + inset) : rawTop;
+    const bottom = row === rows - 1 ? Math.max(top + 1, rawBottom - inset) : rawBottom;
+    const colCuts =
+      columns > 1 ? detectAxisCuts(countOpaquePerColumn(raster, top, bottom), columns) : [0, raster.width];
+    const rowCells = [];
+    for (let column = 0; column < columns; column += 1) {
+      const rawLeft = colCuts[column];
+      const rawRight = colCuts[column + 1];
+      const left = column === 0 ? Math.min(rawRight - 1, rawLeft + inset) : rawLeft;
+      const right = column === columns - 1 ? Math.max(left + 1, rawRight - inset) : rawRight;
+      rowCells.push(cropRaster(raster, left, top, Math.max(1, right - left), Math.max(1, bottom - top)));
+    }
+    grid.push(rowCells);
+  }
+  return grid;
+}
+
 export function trimToContent(raster) {
   const bounds = opaqueBounds(raster);
   if (!bounds) {

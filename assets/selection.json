@@ -1,7 +1,7 @@
 {
   "fx_splash": "nb3",
-  "merc_kai_se": "nb3",
-  "merc_rex_se": "nb3",
+  "merc_kai_se": "gpt-image",
+  "merc_rex_se": "gpt-image",
   "prop_flamingo": "nb3",
   "prop_icebox": "nb3",
   "prop_lifeguard": "nb3",
