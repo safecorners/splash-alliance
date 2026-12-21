@@ -17,11 +17,14 @@ import {
   VIEW_HEIGHT,
   VIEW_WIDTH,
 } from '../src/game/renderer';
+import { MERC_IDS } from '../src/assets/manifest';
 import { buildSquadDraft, getMercProfile } from '../src/game/roster';
 import { createBattleState, type BattleState, type BattleUnit } from '../src/game/state';
 
+const PICK_FIRST_RIVALS = () => 0;
+
 function createState(): BattleState {
-  return createBattleState(buildSquadDraft(['merc_rex', 'merc_vix']));
+  return createBattleState(buildSquadDraft(['merc_rex', 'merc_vix'], MERC_IDS, PICK_FIRST_RIVALS));
 }
 
 function requireUnitAt(state: BattleState, index: number): Readonly<BattleUnit> {

@@ -106,6 +106,9 @@ button:hover {
 }
 
 .card {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: auto;
   border: 1px solid #2f3442;
   padding: 8px;
   border-radius: 4px;

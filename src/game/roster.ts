@@ -84,6 +84,36 @@ const MERC_PROFILES: Readonly<Record<MercId, Readonly<MercProfile>>> = {
     damage: 48,
     portraitSlotId: portraitSlotId('merc_bruno'),
   },
+  merc_maya: {
+    id: 'merc_maya',
+    callsign: 'MAYA',
+    role: '돌격형',
+    weaponName: '펌프 스플래시 샷건',
+    tagline: '가까이 붙으면 피할 틈도 없이 흠뻑이야.',
+    maxAp: 11,
+    maxDryness: 95,
+    maxRange: 3,
+    optimalRange: 2,
+    baseAcc: 88,
+    shootAp: 4,
+    damage: 54,
+    portraitSlotId: portraitSlotId('merc_maya'),
+  },
+  merc_otto: {
+    id: 'merc_otto',
+    callsign: 'OTTO',
+    role: '전술가',
+    weaponName: '가압 전술 블래스터',
+    tagline: '각도와 압력만 계산하면 승부는 끝났어.',
+    maxAp: 10,
+    maxDryness: 105,
+    maxRange: 6,
+    optimalRange: 4,
+    baseAcc: 86,
+    shootAp: 3,
+    damage: 34,
+    portraitSlotId: portraitSlotId('merc_otto'),
+  },
 };
 
 export const MERC_ROSTER: readonly Readonly<MercProfile>[] = MERC_IDS.map((id) => MERC_PROFILES[id]);
@@ -107,9 +137,18 @@ function requireDistinctPair(ids: readonly MercId[], message: string): [MercId, 
   return [first, second];
 }
 
+function pickRandomIds(ids: readonly MercId[], count: number, rng: () => number): MercId[] {
+  const remainingIds = [...ids];
+  const pickedIds = Array.from({ length: count }, () =>
+    remainingIds.splice(Math.floor(rng() * remainingIds.length), 1),
+  ).flat();
+  return ids.filter((id) => pickedIds.includes(id));
+}
+
 export function buildSquadDraft(
   selectedIds: readonly MercId[],
   rosterIds: readonly MercId[] = MERC_IDS,
+  rng: () => number = Math.random,
 ): SquadDraft {
   const allyIds = requireDistinctPair(selectedIds, 'Exactly 2 distinct mercenaries must be hired.');
   const unknownId = [...allyIds, ...rosterIds].find((id) => !isMercId(id));
@@ -119,8 +158,12 @@ export function buildSquadDraft(
   if (allyIds.some((id) => !rosterIds.includes(id))) {
     throw new Error('Hired mercenaries must belong to the roster.');
   }
+  const unhiredIds = Array.from(new Set(rosterIds)).filter((id) => !allyIds.includes(id));
+  if (unhiredIds.length < SQUAD_SIZE) {
+    throw new Error('Invalid mercenary pool state.');
+  }
   const rivalIds = requireDistinctPair(
-    rosterIds.filter((id) => !allyIds.includes(id)),
+    pickRandomIds(unhiredIds, SQUAD_SIZE, rng),
     'Invalid mercenary pool state.',
   );
   return { allyIds, rivalIds };

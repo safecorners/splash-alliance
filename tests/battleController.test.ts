@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AssetManifest, MercId } from '../src/assets/manifest';
+import { MERC_IDS, type AssetManifest, type MercId } from '../src/assets/manifest';
 import { createBattleController, type BattleController } from '../src/game/battleController';
 import { gridToScreen, type GridPoint, type ScreenPoint } from '../src/game/iso';
 import { getCameraOrigin, VIEW_HEIGHT, VIEW_WIDTH, type BattleScene } from '../src/game/renderer';
 import { buildSquadDraft } from '../src/game/roster';
 import { createBattleState, getUnit, type BattleState, type BattleUnit } from '../src/game/state';
 
+const PICK_FIRST_RIVALS = () => 0;
 const rendered = vi.hoisted(() => ({ scenes: [] as unknown[] }));
 
 vi.mock('../src/game/renderer', async (importOriginal) => ({
@@ -74,7 +75,7 @@ function click(tile: Readonly<GridPoint>): void {
 }
 
 function start(patches: Partial<Record<MercId, Partial<BattleUnit>>> = {}): BattleState {
-  const base = createBattleState(buildSquadDraft(['merc_rex', 'merc_vix']));
+  const base = createBattleState(buildSquadDraft(['merc_rex', 'merc_vix'], MERC_IDS, PICK_FIRST_RIVALS));
   const battle = { ...base, units: base.units.map((unit) => ({ ...unit, ...patches[unit.id] })) };
   controller = createBattleController({
     canvas: canvas as unknown as HTMLCanvasElement,

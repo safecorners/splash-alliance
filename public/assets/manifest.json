@@ -293,6 +293,150 @@
       "mercId": "merc_bruno",
       "direction": "NE"
     },
+    "merc_maya_se": {
+      "id": "merc_maya_se",
+      "kind": "merc",
+      "src": "assets/active/merc_maya_se.png",
+      "source": "gpt-image",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 56,
+      "columns": 4,
+      "rows": 5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 2
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4
+        },
+        "crouch": {
+          "row": 2,
+          "frames": 2
+        },
+        "shoot": {
+          "row": 3,
+          "frames": 3
+        },
+        "soaked": {
+          "row": 4,
+          "frames": 2
+        }
+      },
+      "mercId": "merc_maya",
+      "direction": "SE"
+    },
+    "merc_maya_ne": {
+      "id": "merc_maya_ne",
+      "kind": "merc",
+      "src": "assets/active/merc_maya_ne.png",
+      "source": "gpt-image",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 56,
+      "columns": 4,
+      "rows": 5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 2
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4
+        },
+        "crouch": {
+          "row": 2,
+          "frames": 2
+        },
+        "shoot": {
+          "row": 3,
+          "frames": 3
+        },
+        "soaked": {
+          "row": 4,
+          "frames": 2
+        }
+      },
+      "mercId": "merc_maya",
+      "direction": "NE"
+    },
+    "merc_otto_se": {
+      "id": "merc_otto_se",
+      "kind": "merc",
+      "src": "assets/active/merc_otto_se.png",
+      "source": "gpt-image",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 56,
+      "columns": 4,
+      "rows": 5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 2
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4
+        },
+        "crouch": {
+          "row": 2,
+          "frames": 2
+        },
+        "shoot": {
+          "row": 3,
+          "frames": 3
+        },
+        "soaked": {
+          "row": 4,
+          "frames": 2
+        }
+      },
+      "mercId": "merc_otto",
+      "direction": "SE"
+    },
+    "merc_otto_ne": {
+      "id": "merc_otto_ne",
+      "kind": "merc",
+      "src": "assets/active/merc_otto_ne.png",
+      "source": "gpt-image",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 32,
+      "anchorY": 56,
+      "columns": 4,
+      "rows": 5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 2
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4
+        },
+        "crouch": {
+          "row": 2,
+          "frames": 2
+        },
+        "shoot": {
+          "row": 3,
+          "frames": 3
+        },
+        "soaked": {
+          "row": 4,
+          "frames": 2
+        }
+      },
+      "mercId": "merc_otto",
+      "direction": "NE"
+    },
     "portrait_rex": {
       "id": "portrait_rex",
       "kind": "portrait",
@@ -368,6 +512,44 @@
         }
       },
       "mercId": "merc_bruno"
+    },
+    "portrait_maya": {
+      "id": "portrait_maya",
+      "kind": "portrait",
+      "src": "assets/active/portrait_maya.png",
+      "source": "gpt-image",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 0,
+      "anchorY": 0,
+      "columns": 1,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 1
+        }
+      },
+      "mercId": "merc_maya"
+    },
+    "portrait_otto": {
+      "id": "portrait_otto",
+      "kind": "portrait",
+      "src": "assets/active/portrait_otto.png",
+      "source": "gpt-image",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "anchorX": 0,
+      "anchorY": 0,
+      "columns": 1,
+      "rows": 1,
+      "animations": {
+        "default": {
+          "row": 0,
+          "frames": 1
+        }
+      },
+      "mercId": "merc_otto"
     },
     "tile_nonslip": {
       "id": "tile_nonslip",

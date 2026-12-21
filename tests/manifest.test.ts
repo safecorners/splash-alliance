@@ -30,9 +30,9 @@ const EXPECTED_FRAME_SIZES: Record<string, [number, number]> = {
 };
 
 describe('에셋 매니페스트 계약', () => {
-  it('필수 슬롯 21종(용병 8시트·초상화 4·타일 3·프롭 5·FX 1)을 정의한다', () => {
-    expect(REQUIRED_SLOT_IDS).toHaveLength(21);
-    expect(new Set(REQUIRED_SLOT_IDS).size).toBe(21);
+  it('필수 슬롯 27종(용병 12시트·초상화 6·타일 3·프롭 5·FX 1)을 정의한다', () => {
+    expect(REQUIRED_SLOT_IDS).toHaveLength(27);
+    expect(new Set(REQUIRED_SLOT_IDS).size).toBe(27);
   });
 
   it('public/assets/manifest.json이 스키마를 통과한다', () => {
@@ -41,7 +41,11 @@ describe('에셋 매니페스트 계약', () => {
     expect(Object.keys(manifest.sprites).sort()).toEqual([...REQUIRED_SLOT_IDS].sort());
   });
 
-  it('용병 4명 모두 SE/NE 시트와 5동작, 64×64 프레임, (32, 56) 앵커를 가진다', () => {
+  it('공용 풀은 용병 6명으로 구성된다', () => {
+    expect(MERC_IDS).toEqual(['merc_rex', 'merc_vix', 'merc_kai', 'merc_bruno', 'merc_maya', 'merc_otto']);
+  });
+
+  it('용병 6명 모두 SE/NE 시트와 5동작, 64×64 프레임, (32, 56) 앵커를 가진다', () => {
     const manifest = parseManifest(readManifestJson());
     for (const mercId of MERC_IDS) {
       for (const direction of ['se', 'ne']) {

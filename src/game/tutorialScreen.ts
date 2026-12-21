@@ -50,7 +50,7 @@ export interface TutorialModal {
 
 const TUTORIAL_TITLE = 'FIELD MANUAL: 전술 교범';
 const MERC_CALLSIGNS = MERC_ROSTER.map(({ callsign }) => callsign).join(', ');
-const RIVAL_COUNT = MERC_ROSTER.length - SQUAD_SIZE;
+const UNHIRED_COUNT = MERC_ROSTER.length - SQUAD_SIZE;
 
 function createRule(kind: TutorialBadgeKind, labels: string | readonly string[], text: string): TutorialRule {
   const badges = (typeof labels === 'string' ? [labels] : labels).map((label) => ({ kind, label }));
@@ -65,7 +65,7 @@ export const TUTORIAL_SECTIONS: readonly TutorialSection[] = [
     codename: 'SQUAD DRAFT',
     rules: [
       createRule('rule', 'HIRE', `공용 ${MERC_ROSTER.length}인 풀(${MERC_CALLSIGNS}) 중 ${SQUAD_SIZE}명을 고용한다.`),
-      createRule('rule', 'AUTO', `나머지 ${RIVAL_COUNT}명은 자동으로 라이벌이 된다. 중복 출전 금지.`),
+      createRule('rule', 'AUTO', `미고용 ${UNHIRED_COUNT}명 중 ${SQUAD_SIZE}명이 랜덤 라이벌로 편성된다. 중복 출전 금지.`),
       createRule('ally', '아군', '발밑 시안 링. 내 턴에는 아군 2명을 자유롭게 전환한다.'),
       createRule('rival', '라이벌', '발밑 크림슨 링. 내 턴이 끝나면 차례로 행동한다.'),
     ],
@@ -96,7 +96,7 @@ export const TUTORIAL_SECTIONS: readonly TutorialSection[] = [
         `웅크리면 본인 사격 +${CROUCH_ATTACK_BONUS}%, 피격 -${CROUCH_DEFENSE_PENALTY}%.`,
       ),
       createRule('rule', `${MIN_HIT_CHANCE}%–${MAX_HIT_CHANCE}%`, '최종 명중률은 항상 이 범위 안에서 정해진다.'),
-      createRule('rule', 'SOAKED!', `건조도 0이면 다운. 적 ${RIVAL_COUNT}명이 전원 다운되면 승리.`),
+      createRule('rule', 'SOAKED!', `건조도 0이면 다운. 적 ${SQUAD_SIZE}명이 전원 다운되면 승리.`),
     ],
   },
   {

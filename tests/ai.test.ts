@@ -18,6 +18,7 @@ import {
   type BattleUnit,
 } from '../src/game/state';
 
+const PICK_FIRST_RIVALS = () => 0;
 const ALWAYS_HIT = () => 0;
 const ALWAYS_MISS = () => 0.999;
 const MAX_ACTIONS_PER_UNIT = 20;
@@ -39,7 +40,7 @@ function requireState(result: ActionResult): BattleState {
 }
 
 function createRivalTurn(units: Partial<Record<MercId, Partial<BattleUnit>>>, map = createPropMap()): BattleState {
-  const state = requireState(endTurn(createBattleState(buildSquadDraft(['merc_rex', 'merc_vix']), map)));
+  const state = requireState(endTurn(createBattleState(buildSquadDraft(['merc_rex', 'merc_vix'], MERC_IDS, PICK_FIRST_RIVALS), map)));
   return { ...state, units: state.units.map((unit) => ({ ...unit, ...units[unit.id] })) };
 }
 
@@ -221,10 +222,16 @@ describe('라이벌 AI 행동 결정', () => {
   });
 
   it('모든 편성에서 두 라이벌이 규칙 위반 없이 행동하고 대기만 하는 아군을 제한 턴 안에 적신다', () => {
-    const drafts = MERC_IDS.flatMap((first, index) => MERC_IDS.slice(index + 1).map((second) => [first, second] as const));
-    drafts.forEach((allyIds, index) => {
+    const pairs = MERC_IDS.flatMap((first, index) =>
+      MERC_IDS.slice(index + 1).map((second): [MercId, MercId] => [first, second]),
+    );
+    const drafts = pairs.flatMap((allyIds) =>
+      pairs.filter((rivalIds) => !rivalIds.some((id) => allyIds.includes(id))).map((rivalIds) => ({ allyIds, rivalIds })),
+    );
+    expect(drafts).toHaveLength(90);
+    drafts.forEach((draft, index) => {
       const rng = createSequenceRng(index + 7);
-      let state = createBattleState(buildSquadDraft(allyIds));
+      let state = createBattleState(draft);
       const actedRivals = new Set<MercId>();
       while (state.outcome === 'ongoing') {
         expect(state.turn).toBeLessThan(15);

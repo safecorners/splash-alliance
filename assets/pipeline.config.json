@@ -248,6 +248,38 @@
       "purgeKeyHue": true,
       "despillThreshold": 54
     },
+    "merc_maya_se": {
+      "kind": "merc",
+      "mercId": "merc_maya",
+      "direction": "SE",
+      "keyTolerance": 72,
+      "despillThreshold": 54
+    },
+    "merc_maya_ne": {
+      "kind": "merc",
+      "mercId": "merc_maya",
+      "direction": "NE",
+      "footBandRatio": 0.3,
+      "keyTolerance": 72,
+      "despillThreshold": 54
+    },
+    "merc_otto_se": {
+      "kind": "merc",
+      "mercId": "merc_otto",
+      "direction": "SE",
+      "keyTolerance": 72,
+      "purgeKeyHue": true,
+      "despillThreshold": 54
+    },
+    "merc_otto_ne": {
+      "kind": "merc",
+      "mercId": "merc_otto",
+      "direction": "NE",
+      "footBandRatio": 0.3,
+      "keyTolerance": 72,
+      "purgeKeyHue": true,
+      "despillThreshold": 54
+    },
     "portrait_rex": {
       "kind": "portrait",
       "mercId": "merc_rex"
@@ -263,6 +295,14 @@
     "portrait_bruno": {
       "kind": "portrait",
       "mercId": "merc_bruno"
+    },
+    "portrait_maya": {
+      "kind": "portrait",
+      "mercId": "merc_maya"
+    },
+    "portrait_otto": {
+      "kind": "portrait",
+      "mercId": "merc_otto"
     },
     "tile_nonslip": {
       "kind": "tile"

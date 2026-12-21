@@ -41,7 +41,7 @@ interface LineupMember {
 
 const TITLE_CANVAS_WIDTH = 320;
 const TITLE_CANVAS_HEIGHT = 72;
-const TITLE_LINEUP_SPACING = 72;
+const TITLE_LINEUP_SPACING = 52;
 const CONTROLS_HINT = 'WASD·드래그: 시점 / Tab: 아군 전환';
 
 function createLineupCanvas(

@@ -76,6 +76,30 @@ const MERC_STYLES = {
     bodyWidth: 18,
     gun: { length: 14, thickness: 6, twin: false },
   },
+  merc_maya: {
+    skin: '#C88D64',
+    hair: '#241B29',
+    shirt: '#533B9A',
+    shorts: '#242730',
+    accent: '#86E845',
+    gunMain: '#86E845',
+    gunAccent: '#F4F7FA',
+    pack: '#B4D6E0',
+    bodyWidth: 13,
+    gun: { length: 15, thickness: 5, twin: false },
+  },
+  merc_otto: {
+    skin: '#D69B70',
+    hair: '#4F3424',
+    shirt: '#6B7242',
+    shorts: '#A99262',
+    accent: '#FF6F1F',
+    gunMain: '#8C969E',
+    gunAccent: '#FF6F1F',
+    pack: '#4FA8B8',
+    bodyWidth: 15,
+    gun: { length: 15, thickness: 4, twin: false },
+  },
 };
 
 const ACTION_POSES = {

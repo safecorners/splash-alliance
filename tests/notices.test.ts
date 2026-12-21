@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { measurePixelText } from '../src/assets/pixelFont';
 import { describeMoveDenial, describeShotDenial } from '../src/game/notices';
 import { VIEW_WIDTH } from '../src/game/renderer';
+import { MERC_IDS } from '../src/assets/manifest';
 import { buildSquadDraft } from '../src/game/roster';
 import { createBattleState, getActiveUnit, type BattleState } from '../src/game/state';
 
+const PICK_FIRST_RIVALS = () => 0;
+
 function createBattle(ap?: number): BattleState {
-  const state = createBattleState(buildSquadDraft(['merc_rex', 'merc_vix']));
+  const state = createBattleState(buildSquadDraft(['merc_rex', 'merc_vix'], MERC_IDS, PICK_FIRST_RIVALS));
   return ap === undefined ? state : { ...state, units: state.units.map((unit) => ({ ...unit, ap })) };
 }
 

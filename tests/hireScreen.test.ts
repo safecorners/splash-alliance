@@ -5,7 +5,9 @@ import {
   describeSelection,
   formatDeployLabel,
   getHireStatus,
+  HIRE_SUBTITLE,
   isSquadComplete,
+  STATUS_LABELS,
   toggleHire,
 } from '../src/game/hireScreen';
 import { buildSquadDraft, getMercProfile, MERC_ROSTER } from '../src/game/roster';
@@ -21,16 +23,16 @@ function statusesFor(selectedIds: readonly MercId[]): string[] {
 
 describe('용병 고용 선택 상태', () => {
   it('0/2에서 1/2로 갈 때는 라이벌을 확정하지 않는다', () => {
-    expect(statusesFor([])).toEqual(['available', 'available', 'available', 'available']);
+    expect(statusesFor([])).toEqual(MERC_IDS.map(() => 'available'));
     const selectedIds = selectInOrder('merc_vix');
-    expect(statusesFor(selectedIds)).toEqual(['available', 'hired', 'available', 'available']);
+    expect(statusesFor(selectedIds)).toEqual(['available', 'hired', 'available', 'available', 'available', 'available']);
     expect(isSquadComplete(selectedIds)).toBe(false);
   });
 
-  it('2명을 고용하면 나머지 2명이 자동으로 라이벌이 된다', () => {
+  it('2명을 고용하면 미고용 4명이 라이벌 후보가 된다', () => {
     const selectedIds = selectInOrder('merc_vix', 'merc_bruno');
     expect(isSquadComplete(selectedIds)).toBe(true);
-    expect(statusesFor(selectedIds)).toEqual(['rival', 'hired', 'rival', 'hired']);
+    expect(statusesFor(selectedIds)).toEqual(['rival', 'hired', 'rival', 'hired', 'rival', 'rival']);
   });
 
   it('3번째 용병은 고용되지 않고 기존 선택이 유지된다', () => {
@@ -41,8 +43,15 @@ describe('용병 고용 선택 상태', () => {
   it('고용한 용병을 해제하면 다른 용병으로 교체할 수 있다', () => {
     const released = toggleHire(selectInOrder('merc_rex', 'merc_vix'), 'merc_rex');
     expect(released).toEqual(['merc_vix']);
-    expect(statusesFor(released)).toEqual(['available', 'hired', 'available', 'available']);
-    expect(statusesFor(toggleHire(released, 'merc_kai'))).toEqual(['rival', 'hired', 'hired', 'rival']);
+    expect(statusesFor(released)).toEqual(['available', 'hired', 'available', 'available', 'available', 'available']);
+    expect(statusesFor(toggleHire(released, 'merc_kai'))).toEqual([
+      'rival',
+      'hired',
+      'hired',
+      'rival',
+      'rival',
+      'rival',
+    ]);
   });
 
   it('토글은 입력 배열을 변경하지 않는다', () => {
@@ -57,12 +66,12 @@ describe('용병 고용 선택 상태', () => {
   });
 
   it('완성된 선택으로 중복 없는 2vs2 전투 상태를 만든다', () => {
-    const battle = createBattleState(buildSquadDraft(selectInOrder('merc_kai', 'merc_rex')));
+    const battle = createBattleState(buildSquadDraft(selectInOrder('merc_kai', 'merc_rex'), MERC_IDS, () => 0.999));
     expect(battle.units.map(({ id, team }) => [id, team])).toEqual([
       ['merc_kai', 'ally'],
       ['merc_rex', 'ally'],
-      ['merc_vix', 'rival'],
-      ['merc_bruno', 'rival'],
+      ['merc_maya', 'rival'],
+      ['merc_otto', 'rival'],
     ]);
   });
 });
@@ -72,7 +81,9 @@ describe('용병 고용 표시 값', () => {
     expect(formatDeployLabel(0)).toBe('[ DEPLOY SQUAD (0/2) ]');
     expect(formatDeployLabel(2)).toBe('[ DEPLOY SQUAD (2/2) ]');
     expect(describeSelection(['merc_rex'])).toContain('1명');
-    expect(describeSelection(['merc_rex', 'merc_vix'])).toContain('라이벌');
+    expect(describeSelection(['merc_rex', 'merc_vix'])).toContain('남은 4명 중 2명이 무작위로 라이벌');
+    expect(HIRE_SUBTITLE).toBe('공용 6인 풀에서 2명 고용 · 미고용 4명 중 2명 랜덤 라이벌');
+    expect(STATUS_LABELS.rival).toBe('RIVAL POOL');
   });
 
   it('스탯 바는 5개 항목을 0~100% 범위로 표시한다', () => {

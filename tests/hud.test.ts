@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MercId } from '../src/assets/manifest';
+import { MERC_IDS, type MercId } from '../src/assets/manifest';
 import {
   calculateAccuracy,
   describeCommands,
@@ -14,8 +14,10 @@ import {
 import { buildSquadDraft } from '../src/game/roster';
 import { createBattleState, endTurn, type BattleState, type BattleUnit, type UnitStats } from '../src/game/state';
 
+const PICK_FIRST_RIVALS = () => 0;
+
 function createBattle(): BattleState {
-  return createBattleState(buildSquadDraft(['merc_rex', 'merc_vix']));
+  return createBattleState(buildSquadDraft(['merc_rex', 'merc_vix'], MERC_IDS, PICK_FIRST_RIVALS));
 }
 
 function withStats(state: BattleState, stats: Partial<Record<MercId, UnitStats>>): BattleState {

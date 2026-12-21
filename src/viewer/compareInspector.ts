@@ -38,8 +38,12 @@ import {
 
 const MODELS: readonly CandidateModel[] = ['nb3', 'gpt-image'];
 const SLOT_STAGE = { width: 112, height: 112 } as const;
-const LINEUP_STAGE = { width: 320, height: 96 } as const;
-const LINEUP_SPACING = 72;
+const LINEUP_SPACING = 60;
+const LINEUP_MARGIN = 52;
+export const LINEUP_STAGE = {
+  width: LINEUP_MARGIN * 2 + LINEUP_SPACING * (MERC_IDS.length - 1),
+  height: 96,
+} as const;
 
 type CompareMode = 'slot' | 'lineup';
 
@@ -48,6 +52,10 @@ export interface LineupMember {
   slotId: string;
   flipX: boolean;
   model: CandidateModel | null;
+}
+
+export function lineupFootX(index: number): number {
+  return LINEUP_MARGIN + index * LINEUP_SPACING;
 }
 
 export function pickLineupModel(
@@ -311,7 +319,7 @@ export function createCompareInspector(data: ViewerData): Inspector {
     const lineup = buildLineup(data, state.direction, state.preferred);
     const extras: (string | undefined)[] = [];
     lineup.forEach((member, index) => {
-      const footX = 52 + index * LINEUP_SPACING;
+      const footX = lineupFootX(index);
       const footY = 80;
       drawIsoRing(lineupStageContext, footX, footY, index < 2 ? 'ally' : 'rival');
       const sprite = member.model ? data.candidates.slots[member.slotId]?.[member.model] : undefined;

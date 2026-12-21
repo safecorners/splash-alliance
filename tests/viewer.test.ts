@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { MERC_IDS, parseManifest } from '../src/assets/manifest';
 import { isoDiamondOutlinePixels } from '../src/assets/overlays';
 import { compareByDepth, sortByDepth } from '../src/assets/depthSort';
 import { resolveSubjectSprite } from '../src/viewer/animInspector';
-import { pickLineupModel } from '../src/viewer/compareInspector';
+import { buildLineup, LINEUP_STAGE, lineupFootX, pickLineupModel } from '../src/viewer/compareInspector';
 import { buildPropScene } from '../src/viewer/propInspector';
 import { CARPET_SIZE, isoCarpetCells } from '../src/viewer/tileInspector';
 import { parseCandidateIndex } from '../src/viewer/viewerKit';
@@ -63,6 +64,24 @@ describe('개발자 뷰어 순수 로직', () => {
     expect(sortByDepth(items)).toEqual([items[3], items[1], items[2], items[0]]);
     expect(items[0]).toEqual({ footY: 20, footX: 5 });
     expect(compareByDepth({ footY: 1, footX: 0 }, { footY: 1, footX: 0 })).toBe(0);
+  });
+
+  it('교차 라인업은 용병 6명을 모두 후보와 연결하고 스테이지 안에 배치한다', () => {
+    const readJson = (path: string): unknown =>
+      JSON.parse(readFileSync(resolve(PROJECT_ROOT, 'public', 'assets', path), 'utf8'));
+    const lineup = buildLineup(
+      {
+        baseUrl: '/',
+        manifest: parseManifest(readJson('manifest.json')),
+        candidates: parseCandidateIndex(readJson('candidates/index.json')),
+      },
+      'SE',
+      'gpt-image',
+    );
+    expect(lineup.map(({ mercId }) => mercId)).toEqual([...MERC_IDS]);
+    expect(lineup.every(({ model }) => model !== null)).toBe(true);
+    expect(lineupFootX(0) - 32).toBeGreaterThanOrEqual(0);
+    expect(lineupFootX(MERC_IDS.length - 1) + 32).toBeLessThanOrEqual(LINEUP_STAGE.width);
   });
 
   it('교차 라인업은 우선 모델 후보가 없으면 다른 모델로 대체한다', () => {

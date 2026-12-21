@@ -24,11 +24,14 @@ interface HireCard {
 
 const PORTRAIT_DISPLAY_SIZE = 128;
 const MAX_ACCURACY = 100;
+const UNHIRED_COUNT = MERC_ROSTER.length - SQUAD_SIZE;
 
-const STATUS_LABELS: Readonly<Record<HireStatus, string>> = {
+export const HIRE_SUBTITLE = `공용 ${MERC_ROSTER.length}인 풀에서 ${SQUAD_SIZE}명 고용 · 미고용 ${UNHIRED_COUNT}명 중 ${SQUAD_SIZE}명 랜덤 라이벌`;
+
+export const STATUS_LABELS: Readonly<Record<HireStatus, string>> = {
   available: 'AVAILABLE',
   hired: 'HIRED (YOUR SQUAD)',
-  rival: 'RIVAL SQUAD',
+  rival: 'RIVAL POOL',
 };
 
 export function isSquadComplete(selectedIds: readonly MercId[]): boolean {
@@ -57,7 +60,7 @@ export function describeSelection(selectedIds: readonly MercId[]): string {
   const remaining = SQUAD_SIZE - selectedIds.length;
   return remaining > 0
     ? `용병 ${remaining}명을 더 고용하세요.`
-    : '편성 완료. 남은 2명은 라이벌로 출전합니다. 교체하려면 고용한 용병을 다시 눌러 해제하세요.';
+    : `편성 완료. 남은 ${UNHIRED_COUNT}명 중 ${SQUAD_SIZE}명이 무작위로 라이벌 출전합니다. 교체하려면 고용한 용병을 다시 누르세요.`;
 }
 
 function rosterMaximum(readStat: (profile: MercProfile) => number): number {
@@ -188,6 +191,7 @@ export function createHireScreen(options: HireScreenOptions): HTMLElement {
   return createElement('main', { className: 'screen hire-screen' }, [
     createElement('header', { className: 'terminal-bar bevel' }, [
       createElement('h1', { className: 'terminal-title', text: 'A.I.M. 용병 고용 터미널' }),
+      createElement('p', { className: 'hire-subtitle', text: HIRE_SUBTITLE }),
       createButton('command-button', '[ TITLE ]', options.onBack),
     ]),
     createElement(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MercId, PropSlotId } from '../src/assets/manifest';
+import { MERC_IDS, type MercId, type PropSlotId } from '../src/assets/manifest';
 import {
   calculateShotPreview,
   getDirectionalCover,
@@ -28,6 +28,7 @@ import {
   type BattleUnit,
 } from '../src/game/state';
 
+const PICK_FIRST_RIVALS = () => 0;
 const ALWAYS_HIT = () => 0;
 const ALWAYS_MISS = () => 0.999;
 
@@ -50,7 +51,7 @@ function createRival(x: number, y: number, overrides: Partial<Combatant> = {}): 
 }
 
 function createState(units: Partial<Record<MercId, Partial<BattleUnit>>> = {}, map = createPropMap()): BattleState {
-  const state = createBattleState(buildSquadDraft(['merc_rex', 'merc_vix']), map);
+  const state = createBattleState(buildSquadDraft(['merc_rex', 'merc_vix'], MERC_IDS, PICK_FIRST_RIVALS), map);
   return { ...state, units: state.units.map((unit) => ({ ...unit, ...units[unit.id] })) };
 }
 
@@ -223,9 +224,9 @@ describe('사격 미리보기', () => {
 });
 
 describe('전투 상태 초기화와 아군 전환', () => {
-  it('아군 2명과 나머지 라이벌 2명을 최대 스탯으로 배치한다', () => {
+  it('아군 2명과 선발된 라이벌 2명을 최대 스탯으로 배치한다', () => {
     const map = createWaterparkMap();
-    const state = createBattleState(buildSquadDraft(['merc_kai', 'merc_bruno']));
+    const state = createBattleState(buildSquadDraft(['merc_kai', 'merc_bruno'], MERC_IDS, PICK_FIRST_RIVALS));
     expect(state).toMatchObject({ phase: 'player', turn: 1, outcome: 'ongoing', activeUnitId: 'merc_kai' });
     expect(state.units.map((unit) => [unit.id, unit.team])).toEqual([
       ['merc_kai', 'ally'],

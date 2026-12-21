@@ -1,4 +1,4 @@
-export const MERC_IDS = ['merc_rex', 'merc_vix', 'merc_kai', 'merc_bruno'] as const;
+export const MERC_IDS = ['merc_rex', 'merc_vix', 'merc_kai', 'merc_bruno', 'merc_maya', 'merc_otto'] as const;
 export type MercId = (typeof MERC_IDS)[number];
 
 export const SOURCE_DIRECTIONS = ['SE', 'NE'] as const;
