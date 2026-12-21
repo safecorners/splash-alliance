@@ -214,14 +214,14 @@
 **설명:** 순수 전술 로직(`src/game/pathfinding.ts`, `src/game/combat.ts`, `src/game/state.ts`)으로 대각선 4방향 BFS 길찾기(`tile_water` `2 AP`, 장애물·유닛 차단), 시야선(LOS) 및 방향성 `half`/`full` 엄폐 판정, 용병별 무기 사거리·명중·피해·사격 AP 계산, 자세 전환(`2 AP`, 이동 시 자동 기립), 플레이어 턴 중 아군 2명 자유 전환, 젖음 다운(`0` 건조도) 및 2vs2 승패 전이를 구현한다.
 
 **수락 기준:**
-- [ ] 길찾기가 AP 한도, 엄폐물·생존 유닛 차단, `tile_water` `2 AP`(데크/논슬립 `1 AP`) 비용을 정확히 계산한다.
-- [ ] `calculateShotPreview()`가 용병별 `baseAcc`·`maxRange`, 방향성 엄폐(`half -25%`, `full -45%`), 웅크리기 보정(`+10%`/`-15%`)을 적용하고 `[15%, 95%]`로 클램프한다.
-- [ ] 상태 머신이 플레이어 턴 중 생존 아군 2명 전환을 지원하고, 건조도 `0` 시 `soaked` 처리 및 2vs2 승리/패배를 정확히 판정한다.
+- [x] 길찾기가 AP 한도, 엄폐물·생존 유닛 차단, `tile_water` `2 AP`(데크/논슬립 `1 AP`) 비용을 정확히 계산한다.
+- [x] `calculateShotPreview()`가 용병별 `baseAcc`·`maxRange`, 방향성 엄폐(`half -25%`, `full -45%`), 웅크리기 보정(`+10%`/`-15%`)을 적용하고 `[15%, 95%]`로 클램프한다.
+- [x] 상태 머신이 플레이어 턴 중 생존 아군 2명 전환을 지원하고, 건조도 `0` 시 `soaked` 처리 및 2vs2 승리/패배를 정확히 판정한다.
 
 **검증:**
-- [ ] 테스트 통과: `npm test -- tests/pathfinding.test.ts tests/combat.test.ts`
-- [ ] 빌드 성공: `npm run typecheck && npm run lint`
-- [ ] 수동 확인: 웅크린 상태 이동 자동 기립, 젖은 아군 선택 불가, 사거리 초과 사격 차단 등 엣지 케이스 테스트 커버리지 확인.
+- [x] 테스트 통과: `npm test -- tests/pathfinding.test.ts tests/combat.test.ts`
+- [x] 빌드 성공: `npm run typecheck && npm run lint`
+- [x] 수동 확인: 웅크린 상태 이동 자동 기립, 젖은 아군 선택 불가, 사거리 초과 사격 차단 등 엣지 케이스 테스트 커버리지 확인.
 
 **의존성:** 태스크 7
 
