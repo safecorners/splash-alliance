@@ -8,11 +8,12 @@ import {
   type SpriteImageMap,
 } from './assets/manifest';
 import { drawSpriteFrame, mercSpriteFor, preparePixelContext, type Direction } from './assets/spriteRenderer';
+import { createBattleController, type BattleController, type BattleSnapshot } from './game/battleController';
 import type { Team } from './game/combat';
 import { createButton, createElement } from './game/domKit';
 import { createHireScreen, createPortrait } from './game/hireScreen';
 import { getMercProfile } from './game/roster';
-import { createBattleState, type BattleState } from './game/state';
+import { createBattleState, getActiveUnit, STANCE_AP_COST, type BattleOutcome, type BattleState } from './game/state';
 
 type Screen = { name: 'title' } | { name: 'hire' } | { name: 'battle'; battle: BattleState };
 
@@ -22,19 +23,31 @@ interface GameAssets {
   images: SpriteImageMap;
 }
 
+interface MountedScreen {
+  element: HTMLElement;
+  dispose?: () => void;
+}
+
+interface BattlePanel {
+  element: HTMLElement;
+  update: (snapshot: BattleSnapshot) => void;
+}
+
 interface LineupMember {
   mercId: MercId;
   direction: Direction;
   x: number;
 }
 
-const BATTLE_CANVAS_WIDTH = 640;
-const BATTLE_CANVAS_HEIGHT = 360;
 const TITLE_CANVAS_WIDTH = 320;
 const TITLE_CANVAS_HEIGHT = 72;
 const TITLE_LINEUP_SPACING = 72;
 const SQUAD_PORTRAIT_SIZE = 64;
 const SQUAD_TITLES: Readonly<Record<Team, string>> = { ally: 'YOUR SQUAD', rival: 'RIVAL SQUAD' };
+const OUTCOME_TITLES: Readonly<Record<Exclude<BattleOutcome, 'ongoing'>, string>> = {
+  ally_victory: 'MISSION COMPLETE!',
+  rival_victory: 'SQUAD SOAKED!',
+};
 
 function createLineupCanvas(
   assets: GameAssets,
@@ -94,80 +107,146 @@ function createTitleScreen(assets: GameAssets, onHire: () => void): HTMLElement 
   ]);
 }
 
-function createSquadSummary(assets: GameAssets, battle: BattleState, team: Team): HTMLElement {
-  const members = battle.units.filter((unit) => unit.team === team);
-  const summary = createElement('section', { className: 'squad-summary bevel' }, [
-    createElement('h2', { className: 'squad-title', text: SQUAD_TITLES[team] }),
-    ...members.map((unit) => {
+function createSquadSummary(assets: GameAssets, battle: BattleState, team: Team): BattlePanel {
+  const members = battle.units
+    .filter((unit) => unit.team === team)
+    .map((unit) => {
       const profile = getMercProfile(unit.id);
-      return createElement('div', { className: 'squad-member' }, [
+      const status = createElement('span');
+      const element = createElement('div', { className: 'squad-member' }, [
         createElement('span', { className: 'portrait-frame' }, [
           createPortrait(assets.manifest, assets.baseUrl, profile, SQUAD_PORTRAIT_SIZE),
         ]),
         createElement('span', { className: 'squad-dossier' }, [
           createElement('span', { className: 'callsign', text: profile.callsign }),
           createElement('span', { text: profile.weaponName }),
-          createElement('span', { text: `AP ${unit.ap} / DRY ${unit.dryness}` }),
+          status,
         ]),
       ]);
-    }),
+      return { id: unit.id, element, status };
+    });
+  const element = createElement('section', { className: 'squad-summary bevel' }, [
+    createElement('h2', { className: 'squad-title', text: SQUAD_TITLES[team] }),
+    ...members.map((member) => member.element),
   ]);
-  summary.dataset.team = team;
-  return summary;
+  element.dataset.team = team;
+  return {
+    element,
+    update: ({ state }) => {
+      for (const member of members) {
+        const unit = state.units.find((candidate) => candidate.id === member.id);
+        if (unit) {
+          member.element.dataset.active = String(unit.id === state.activeUnitId && !unit.soaked);
+          member.element.dataset.soaked = String(unit.soaked);
+          member.status.textContent = unit.soaked ? 'SOAKED' : `AP ${unit.ap} / DRY ${unit.dryness}`;
+        }
+      }
+    },
+  };
 }
 
-function createBattleScreen(assets: GameAssets, battle: BattleState, onReturnToHire: () => void): HTMLElement {
-  const lineupXs = [120, 220, 420, 520] as const;
-  const canvas = createLineupCanvas(
-    assets,
-    { width: BATTLE_CANVAS_WIDTH, height: BATTLE_CANVAS_HEIGHT },
-    lineupXs.flatMap((x, index) => {
-      const unit = battle.units[index];
-      return unit ? [{ mercId: unit.id, direction: unit.team === 'ally' ? 'SE' : 'SW', x }] : [];
-    }),
-    240,
-    2,
-  );
-  canvas.className = 'battle-canvas';
+function createBattleCommands(getController: () => BattleController): BattlePanel {
+  const moveButton = createButton('command-button', '[ MOVE ]', () => getController().setMode('move'));
+  const shootButton = createButton('command-button', '[ SHOOT ]', () => getController().setMode('shoot'));
+  const stanceButton = createButton('command-button', '[ CROUCH ]', () => getController().toggleStance());
+  const endTurnButton = createButton('command-button', '[ END TURN ]', () => getController().endPlayerTurn());
+  const element = createElement('section', { className: 'battle-commands bevel' }, [
+    moveButton,
+    shootButton,
+    stanceButton,
+    endTurnButton,
+  ]);
+  element.setAttribute('aria-label', '전술 명령');
+  element.addEventListener('pointerdown', (event) => event.preventDefault());
+  return {
+    element,
+    update: ({ state, mode, busy }) => {
+      const active = getActiveUnit(state);
+      const { shootAp } = getMercProfile(active.id);
+      const locked = busy || state.phase !== 'player' || state.outcome !== 'ongoing';
+      moveButton.disabled = locked;
+      moveButton.setAttribute('aria-pressed', String(mode === 'move'));
+      shootButton.disabled = locked || active.ap < shootAp;
+      shootButton.setAttribute('aria-pressed', String(mode === 'shoot'));
+      stanceButton.disabled = locked || active.ap < STANCE_AP_COST;
+      endTurnButton.disabled = locked;
+      if (state.phase === 'player') {
+        shootButton.textContent = `[ SHOOT (${shootAp} AP) ]`;
+        stanceButton.textContent = `[ ${active.stance === 'crouch' ? 'STAND' : 'CROUCH'} (${STANCE_AP_COST} AP) ]`;
+      }
+    },
+  };
+}
+
+function describeTurn(state: BattleState): string {
+  if (state.outcome !== 'ongoing') {
+    return OUTCOME_TITLES[state.outcome];
+  }
+  return `TURN ${state.turn} — ${state.phase === 'player' ? 'PLAYER' : 'RIVAL'}`;
+}
+
+function createBattleScreen(assets: GameAssets, battle: BattleState, onReturnToHire: () => void): MountedScreen {
+  const canvas = createElement('canvas', { className: 'battle-canvas' });
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', '아군과 라이벌 스쿼드 대치 화면');
-  return createElement('main', { className: 'screen battle-screen' }, [
+  canvas.setAttribute('aria-label', '워터파크 전장. 타일을 클릭해 이동하고 라이벌을 클릭해 사격한다.');
+  const turnTitle = createElement('h1', { className: 'terminal-title' });
+  const battleLog = createElement('p', { className: 'battle-log' });
+  battleLog.setAttribute('role', 'status');
+  const panels = [
+    createSquadSummary(assets, battle, 'ally'),
+    createBattleCommands(() => controller),
+    createSquadSummary(assets, battle, 'rival'),
+  ];
+  const update = (snapshot: BattleSnapshot): void => {
+    turnTitle.textContent = describeTurn(snapshot.state);
+    battleLog.textContent = snapshot.state.log.at(-1)?.message ?? '';
+    panels.forEach((panel) => panel.update(snapshot));
+  };
+  const controller = createBattleController({ canvas, assets, battle, onChange: update });
+  update(controller.getSnapshot());
+  const element = createElement('main', { className: 'screen battle-screen' }, [
     createElement('header', { className: 'terminal-bar bevel' }, [
-      createElement('h1', { className: 'terminal-title', text: `TURN ${battle.turn}` }),
-      createElement('p', { className: 'battle-log', text: battle.log.at(-1)?.message ?? '' }),
+      turnTitle,
+      battleLog,
       createButton('command-button', '[ HIRE NEW SQUAD ]', onReturnToHire),
     ]),
     createElement('div', { className: 'battle-stage' }, [canvas]),
-    createElement('footer', { className: 'battle-squads' }, [
-      createSquadSummary(assets, battle, 'ally'),
-      createSquadSummary(assets, battle, 'rival'),
-    ]),
+    createElement(
+      'footer',
+      { className: 'battle-hud' },
+      panels.map((panel) => panel.element),
+    ),
   ]);
+  return { element, dispose: controller.destroy };
 }
 
-function createScreen(assets: GameAssets, screen: Screen, navigate: (next: Screen) => void): HTMLElement {
+function createScreen(assets: GameAssets, screen: Screen, navigate: (next: Screen) => void): MountedScreen {
   switch (screen.name) {
     case 'title':
-      return createTitleScreen(assets, () => navigate({ name: 'hire' }));
+      return { element: createTitleScreen(assets, () => navigate({ name: 'hire' })) };
     case 'hire':
-      return createHireScreen({
-        manifest: assets.manifest,
-        baseUrl: assets.baseUrl,
-        onDeploy: (draft) => navigate({ name: 'battle', battle: createBattleState(draft) }),
-        onBack: () => navigate({ name: 'title' }),
-      });
+      return {
+        element: createHireScreen({
+          manifest: assets.manifest,
+          baseUrl: assets.baseUrl,
+          onDeploy: (draft) => navigate({ name: 'battle', battle: createBattleState(draft) }),
+          onBack: () => navigate({ name: 'title' }),
+        }),
+      };
     case 'battle':
       return createBattleScreen(assets, screen.battle, () => navigate({ name: 'hire' }));
   }
 }
 
 function startRouter(root: HTMLElement, assets: GameAssets): void {
+  let mounted: MountedScreen | null = null;
   const navigate = (screen: Screen): void => {
-    const element = createScreen(assets, screen, navigate);
-    element.tabIndex = -1;
+    mounted?.dispose?.();
+    mounted = createScreen(assets, screen, navigate);
+    mounted.element.tabIndex = -1;
     root.dataset.screen = screen.name;
-    root.replaceChildren(element);
-    element.focus();
+    root.replaceChildren(mounted.element);
+    mounted.element.focus();
   };
   navigate({ name: 'title' });
 }

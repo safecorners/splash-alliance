@@ -90,6 +90,7 @@ splash-alliance/
 │   ├── main.ts                      ← 게임 부트스트랩 및 화면 라우팅 (타이틀 → 고용 → 전투 → 결과)
 │   ├── assets/
 │   │   ├── manifest.ts              ← 매니페스트 타입 정의 및 이미지 로더
+│   │   ├── pixelFont.ts             ← 전투 문구·전술 배지용 5×7 픽셀 글꼴
 │   │   └── spriteRenderer.ts        ← 게임·뷰어 공용 픽셀 스프라이트 및 좌우반전 렌더러
 │   ├── game/
 │   │   ├── roster.ts                ← 공용 4인 용병 풀 정의 (스탯, 물총 역할, 소개)
@@ -100,6 +101,7 @@ splash-alliance/
 │   │   ├── ai.ts                    ← 가독성 높은 2인 라이벌 AI (엄폐 탐색, 이동, 사격)
 │   │   ├── state.ts                 ← 2vs2 중복 방지 드래프트 및 턴·스쿼드 상태 머신
 │   │   ├── renderer.ts              ← Canvas 2D Y-정렬 아이소메트릭 렌더러, 팀 링, 물줄기/물보라 FX
+│   │   ├── battleController.ts      ← 전투 입력·카메라·연출 순서 및 라이벌 턴 진행 컨트롤러
 │   │   ├── hireScreen.ts            ← 90년대 JA A.I.M. 감성 4인 용병 고용 화면
 │   │   └── hud.ts                   ← 90년대 JA 하단 전술 HUD (아군 2인 초상화, AP, 행동 버튼)
 │   └── viewer/

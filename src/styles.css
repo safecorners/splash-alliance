@@ -324,14 +324,16 @@ button:focus-visible {
 .battle-canvas {
   width: 640px;
   height: 360px;
-  background: linear-gradient(#14343d 0 58%, #1f7f8c 58% 60%, #17626e 60%);
+  background: #0b2a33;
   outline: 3px solid var(--metal-shadow);
   image-rendering: pixelated;
+  touch-action: none;
+  user-select: none;
 }
 
-.battle-squads {
+.battle-hud {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -361,6 +363,26 @@ button:focus-visible {
 .squad-dossier {
   display: grid;
   line-height: 1.3;
+}
+
+.squad-member[data-active='true'] .callsign {
+  color: var(--amber);
+}
+
+.squad-member[data-soaked='true'] {
+  opacity: 0.55;
+}
+
+.battle-commands {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(150px, auto));
+  gap: 6px;
+  padding: 8px;
+}
+
+.battle-commands .command-button[aria-pressed='true']:not(:disabled) {
+  background: #6b4a10;
+  color: #ffd27a;
 }
 
 @media (min-resolution: 2dppx) and (min-width: 1000px) and (min-height: 760px) {

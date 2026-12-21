@@ -1,0 +1,539 @@
+import type { MercId } from '../assets/manifest';
+import { chooseNextRivalAction, type RivalAction } from './ai';
+import { calculateShotPreview } from './combat';
+import { getFacingDirection, gridToScreen, isInsideGrid, screenToGrid, type GridPoint, type ScreenPoint } from './iso';
+import { findPath, type ReachableTile } from './pathfinding';
+import {
+  clampCameraCenter,
+  clientToLogical,
+  getCameraOrigin,
+  getMuzzlePoint,
+  getUnitPose,
+  pickUnitAt,
+  renderBattle,
+  VIEW_HEIGHT,
+  VIEW_WIDTH,
+  type BattleEffect,
+  type BattleScene,
+  type InteractionMode,
+  type RendererAssets,
+  type UnitMotion,
+} from './renderer';
+import { getMercProfile } from './roster';
+import {
+  endTurn,
+  fireWaterGun,
+  getActiveUnit,
+  getLivingUnits,
+  getReachableTiles,
+  getUnit,
+  moveUnit,
+  selectAlly,
+  selectUnit,
+  toggleUnitStance,
+  type BattleState,
+  type BattleUnit,
+} from './state';
+
+const STEP_MS = 190;
+const RIVAL_PACE_MS = 380;
+const SHOT_WINDUP_MS = 220;
+const STREAM_LINGER_MS = 160;
+const SHOT_RECOVERY_MS = 420;
+const SOAKED_MS = 800;
+const SPLASH_MS = 340;
+const TEXT_MS = 1100;
+const CAMERA_EASE_MS = 140;
+const CAMERA_PAN_PER_MS = 0.32;
+const DRAG_THRESHOLD = 5;
+const LARGE_CANVAS_WIDTH = 900;
+const CHEST_OFFSET_Y = -24;
+const MISS_OVERSHOOT = 0.7;
+const TEXT_COLORS = { hit: '#5cecff', miss: '#ffffff', soaked: '#ffc04d' } as const;
+const PAN_KEYS: Readonly<Record<string, ScreenPoint>> = {
+  KeyW: { x: 0, y: -1 },
+  ArrowUp: { x: 0, y: -1 },
+  KeyS: { x: 0, y: 1 },
+  ArrowDown: { x: 0, y: 1 },
+  KeyA: { x: -1, y: 0 },
+  ArrowLeft: { x: -1, y: 0 },
+  KeyD: { x: 1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+};
+
+export interface BattleSnapshot {
+  state: BattleState;
+  mode: InteractionMode;
+  busy: boolean;
+}
+
+export interface BattleControllerOptions {
+  canvas: HTMLCanvasElement;
+  assets: RendererAssets;
+  battle: BattleState;
+  onChange?: (snapshot: BattleSnapshot) => void;
+  onFinish?: (state: BattleState) => void;
+}
+
+export interface BattleController {
+  getSnapshot(): BattleSnapshot;
+  selectAlly(unitId: MercId): void;
+  cycleAlly(): void;
+  setMode(mode: InteractionMode): void;
+  toggleStance(): void;
+  endPlayerTurn(): void;
+  destroy(): void;
+}
+
+interface PointerDrag {
+  start: ScreenPoint;
+  last: ScreenPoint;
+  moved: boolean;
+}
+
+interface HoverTarget {
+  unit: Readonly<BattleUnit> | null;
+  tile: GridPoint | null;
+}
+
+export function createBattleController(options: BattleControllerOptions): BattleController {
+  const { canvas, assets } = options;
+  canvas.width = VIEW_WIDTH;
+  canvas.height = VIEW_HEIGHT;
+  const maybeContext = canvas.getContext('2d');
+  if (!maybeContext) {
+    throw new Error('Canvas 2D is not available.');
+  }
+  const context = maybeContext;
+  const listeners = new AbortController();
+  const motions = new Map<MercId, UnitMotion>();
+  const heldPanKeys = new Set<string>();
+  let state = options.battle;
+  let mode: InteractionMode = 'move';
+  let busy = false;
+  let now = performance.now();
+  let frameRequest = 0;
+  let effects: BattleEffect[] = [];
+  let waiters: { dueAt: number; resume: () => void }[] = [];
+  let pointer: ScreenPoint | null = null;
+  let drag: PointerDrag | null = null;
+  let reachableCache: { state: BattleState; tiles: ReachableTile[] } | null = null;
+  let cameraCenter = clampCameraCenter(gridToScreen(getActiveUnit(state).x, getActiveUnit(state).y));
+  let cameraFocus: (() => ScreenPoint) | null = null;
+
+  const getSnapshot = (): BattleSnapshot => ({ state, mode, busy });
+  const notify = (): void => options.onChange?.(getSnapshot());
+  const commit = (next: BattleState): void => {
+    state = next;
+    notify();
+  };
+  const wait = (durationMs: number): Promise<void> =>
+    new Promise((resume) => {
+      waiters.push({ dueAt: now + durationMs, resume });
+    });
+  const canCommand = (): boolean => !busy && state.phase === 'player' && state.outcome === 'ongoing';
+
+  const focusOnUnit = (unitId: MercId): void => {
+    cameraFocus = () => {
+      const unit = getUnit(state, unitId);
+      const pose = unit ? getUnitPose(unit, motions.get(unitId), now) : null;
+      return pose ? gridToScreen(pose.x, pose.y) : cameraCenter;
+    };
+  };
+
+  const focusBetween = (first: Readonly<GridPoint>, second: Readonly<GridPoint>): void => {
+    const center = gridToScreen((first.x + second.x) / 2, (first.y + second.y) / 2);
+    cameraFocus = () => center;
+  };
+
+  const animateMove = async (unitId: MercId, destination: Readonly<GridPoint>): Promise<boolean> => {
+    const start = getUnit(state, unitId);
+    const result = moveUnit(state, unitId, destination);
+    if (!start || !result.ok) {
+      return false;
+    }
+    motions.set(unitId, {
+      kind: 'walk',
+      route: [{ x: start.x, y: start.y }, ...result.path.steps],
+      startedAt: now,
+      stepMs: STEP_MS,
+    });
+    focusOnUnit(unitId);
+    commit(result.state);
+    await wait(result.path.steps.length * STEP_MS);
+    motions.delete(unitId);
+    return true;
+  };
+
+  const animateShot = async (attackerId: MercId, targetId: MercId): Promise<boolean> => {
+    const attacker = getUnit(state, attackerId);
+    const target = getUnit(state, targetId);
+    const result = fireWaterGun(state, attackerId, targetId);
+    if (!attacker || !target || !result.ok) {
+      return false;
+    }
+    const { hit, damageDealt, targetSoaked } = result.resolution;
+    const facing = getFacingDirection(attacker, target) ?? attacker.facing;
+    const targetFoot = gridToScreen(target.x, target.y);
+    const chest = { x: targetFoot.x, y: targetFoot.y + CHEST_OFFSET_Y };
+    const away = { x: Math.sign(target.x - attacker.x), y: Math.sign(target.y - attacker.y) };
+    const impact = hit
+      ? chest
+      : gridToScreen(target.x + away.x * MISS_OVERSHOOT, target.y + away.y * MISS_OVERSHOOT);
+    const muzzle = getMuzzlePoint(attacker, facing);
+    const travelMs = 120 + Math.hypot(impact.x - muzzle.x, impact.y - muzzle.y) * 0.9;
+
+    focusBetween(attacker, target);
+    motions.set(attackerId, { kind: 'action', animation: 'shoot', facing, startedAt: now });
+    await wait(SHOT_WINDUP_MS);
+    effects.push({
+      kind: 'stream',
+      from: muzzle,
+      to: impact,
+      startedAt: now,
+      travelMs,
+      durationMs: travelMs * 2 + STREAM_LINGER_MS,
+    });
+    await wait(travelMs);
+    commit(result.state);
+    if (targetSoaked) {
+      motions.set(targetId, { kind: 'action', animation: 'soaked', facing: target.facing, startedAt: now });
+    }
+    const textPoint = { x: targetFoot.x, y: targetFoot.y - 62 };
+    effects.push(
+      { kind: 'splash', at: impact, startedAt: now, durationMs: SPLASH_MS },
+      {
+        kind: 'text',
+        at: textPoint,
+        text: hit ? `SPLASH -${damageDealt}` : 'MISS!',
+        color: hit ? TEXT_COLORS.hit : TEXT_COLORS.miss,
+        startedAt: now,
+        durationMs: TEXT_MS,
+      },
+    );
+    if (targetSoaked) {
+      effects.push({
+        kind: 'text',
+        at: { x: textPoint.x, y: textPoint.y + 22 },
+        text: 'SOAKED!',
+        color: TEXT_COLORS.soaked,
+        startedAt: now + SHOT_RECOVERY_MS / 2,
+        durationMs: TEXT_MS,
+      });
+    }
+    await wait(SHOT_RECOVERY_MS);
+    motions.delete(attackerId);
+    if (targetSoaked) {
+      await wait(SOAKED_MS);
+      motions.delete(targetId);
+    }
+    return true;
+  };
+
+  const playRivalAction = async (unitId: MercId, action: RivalAction): Promise<boolean> => {
+    switch (action.type) {
+      case 'select': {
+        const result = selectUnit(state, unitId);
+        commit(result.state);
+        return result.ok;
+      }
+      case 'crouch': {
+        const result = toggleUnitStance(state, unitId);
+        commit(result.state);
+        return result.ok;
+      }
+      case 'move':
+        return animateMove(unitId, action.destination);
+      case 'shoot':
+        return animateShot(unitId, action.targetId);
+    }
+  };
+
+  const playRivalTurn = async (): Promise<void> => {
+    for (const { id } of getLivingUnits(state, 'rival')) {
+      focusOnUnit(id);
+      await wait(RIVAL_PACE_MS);
+      let action = chooseNextRivalAction(state, id);
+      while (action && (await playRivalAction(id, action))) {
+        if (state.outcome !== 'ongoing') {
+          return;
+        }
+        if (action.type !== 'select') {
+          await wait(RIVAL_PACE_MS);
+        }
+        action = chooseNextRivalAction(state, id);
+      }
+    }
+    commit(endTurn(state).state);
+    focusOnUnit(state.activeUnitId);
+  };
+
+  const runExclusive = async (sequence: () => Promise<unknown>): Promise<void> => {
+    if (!canCommand()) {
+      return;
+    }
+    busy = true;
+    notify();
+    try {
+      await sequence();
+    } catch (error) {
+      console.error(error);
+    } finally {
+      busy = false;
+      if (state.outcome !== 'ongoing') {
+        mode = 'move';
+      }
+      notify();
+    }
+    if (state.outcome !== 'ongoing') {
+      options.onFinish?.(state);
+    }
+  };
+
+  const setMode = (next: InteractionMode): void => {
+    if (canCommand() && mode !== next) {
+      mode = next;
+      notify();
+    }
+  };
+
+  const chooseAlly = (unitId: MercId): void => {
+    if (!canCommand()) {
+      return;
+    }
+    const result = selectAlly(state, unitId);
+    if (result.ok) {
+      mode = 'move';
+      focusOnUnit(unitId);
+      commit(result.state);
+    }
+  };
+
+  const cycleAlly = (): void => {
+    const allies = getLivingUnits(state, 'ally');
+    const activeIndex = allies.findIndex((unit) => unit.id === state.activeUnitId);
+    const next = allies[(activeIndex + 1) % allies.length];
+    if (next) {
+      chooseAlly(next.id);
+    }
+  };
+
+  const toggleStance = (): void => {
+    const result = canCommand() ? toggleUnitStance(state) : null;
+    if (result?.ok) {
+      commit(result.state);
+    }
+  };
+
+  const endPlayerTurn = (): void => {
+    void runExclusive(async () => {
+      mode = 'move';
+      commit(endTurn(state).state);
+      await playRivalTurn();
+    });
+  };
+
+  const getHoverTarget = (): HoverTarget => {
+    if (!pointer || drag?.moved) {
+      return { unit: null, tile: null };
+    }
+    const origin = getCameraOrigin(cameraCenter);
+    const tile = screenToGrid(pointer.x, pointer.y, origin);
+    const picked = pickUnitAt(state, pointer, origin);
+    return {
+      unit: picked?.id === state.activeUnitId ? null : picked,
+      tile: isInsideGrid(tile.x, tile.y, state.map.size) ? tile : null,
+    };
+  };
+
+  const getReachable = (): ReachableTile[] => {
+    if (reachableCache?.state !== state) {
+      reachableCache = { state, tiles: getReachableTiles(state) };
+    }
+    return reachableCache.tiles;
+  };
+
+  const handleClick = (): void => {
+    if (!canCommand()) {
+      return;
+    }
+    const { unit, tile } = getHoverTarget();
+    if (unit?.team === 'ally') {
+      chooseAlly(unit.id);
+    } else if (unit) {
+      void runExclusive(() => animateShot(state.activeUnitId, unit.id));
+    } else if (mode === 'move' && tile && getReachable().some(({ x, y }) => x === tile.x && y === tile.y)) {
+      void runExclusive(() => animateMove(state.activeUnitId, tile));
+    }
+  };
+
+  const createScene = (): BattleScene => {
+    const active = getActiveUnit(state);
+    const interactive = canCommand();
+    const { unit, tile } = interactive ? getHoverTarget() : { unit: null, tile: null };
+    const reachable = interactive && mode === 'move' ? getReachable() : [];
+    const reachesHover = !unit && tile && reachable.some(({ x, y }) => x === tile.x && y === tile.y);
+    const hoveredRival = unit?.team === 'rival' ? unit : null;
+    canvas.style.cursor = hoveredRival ? 'crosshair' : unit || reachesHover ? 'pointer' : 'default';
+    return {
+      state,
+      now,
+      cameraCenter,
+      motions,
+      effects,
+      reachable,
+      hoverTile: unit ? { x: unit.x, y: unit.y } : tile,
+      path: reachesHover ? findPath(state.map, active, tile, state.units, active.ap) : null,
+      targets:
+        interactive && mode === 'shoot'
+          ? getLivingUnits(state, 'rival').map((rival) => ({
+              x: rival.x,
+              y: rival.y,
+              canShoot: calculateShotPreview(state.map, active, rival).canShoot,
+            }))
+          : [],
+      selectedAllyId: active.team === 'ally' && !active.soaked ? active.id : null,
+      badge: hoveredRival
+        ? {
+            x: hoveredRival.x,
+            y: hoveredRival.y,
+            preview: calculateShotPreview(state.map, active, hoveredRival),
+            maxRange: getMercProfile(active.id).maxRange,
+          }
+        : null,
+      textScale: canvas.clientWidth >= LARGE_CANVAS_WIDTH ? 1 : 2,
+    };
+  };
+
+  const updateCamera = (deltaMs: number): void => {
+    const pan = Array.from(heldPanKeys, (code) => PAN_KEYS[code] ?? { x: 0, y: 0 }).reduce(
+      (total, step) => ({ x: total.x + step.x, y: total.y + step.y }),
+      { x: 0, y: 0 },
+    );
+    if (pan.x !== 0 || pan.y !== 0) {
+      cameraFocus = null;
+      const distance = CAMERA_PAN_PER_MS * deltaMs;
+      cameraCenter = clampCameraCenter({ x: cameraCenter.x + pan.x * distance, y: cameraCenter.y + pan.y * distance });
+    } else if (cameraFocus) {
+      const target = clampCameraCenter(cameraFocus());
+      const ease = 1 - Math.exp(-deltaMs / CAMERA_EASE_MS);
+      cameraCenter = {
+        x: cameraCenter.x + (target.x - cameraCenter.x) * ease,
+        y: cameraCenter.y + (target.y - cameraCenter.y) * ease,
+      };
+    }
+  };
+
+  const resumeDueWaiters = (): void => {
+    const due = waiters.filter((waiter) => waiter.dueAt <= now);
+    waiters = waiters.filter((waiter) => waiter.dueAt > now);
+    due.forEach((waiter) => waiter.resume());
+  };
+
+  const runFrame = (timestamp: number): void => {
+    const deltaMs = Math.max(0, timestamp - now);
+    now = Math.max(now, timestamp);
+    effects = effects.filter((effect) => now < effect.startedAt + effect.durationMs);
+    updateCamera(deltaMs);
+    renderBattle(context, assets, createScene());
+    resumeDueWaiters();
+    frameRequest = requestAnimationFrame(runFrame);
+  };
+
+  const readPointer = (event: PointerEvent): ScreenPoint =>
+    clientToLogical(event.clientX, event.clientY, canvas.getBoundingClientRect());
+
+  const handlePointerDown = (event: PointerEvent): void => {
+    if (event.button !== 0) {
+      return;
+    }
+    pointer = readPointer(event);
+    drag = { start: pointer, last: pointer, moved: false };
+    canvas.setPointerCapture(event.pointerId);
+  };
+
+  const handlePointerMove = (event: PointerEvent): void => {
+    pointer = readPointer(event);
+    if (!drag) {
+      return;
+    }
+    drag.moved ||= Math.hypot(pointer.x - drag.start.x, pointer.y - drag.start.y) > DRAG_THRESHOLD;
+    if (drag.moved) {
+      cameraFocus = null;
+      cameraCenter = clampCameraCenter({
+        x: cameraCenter.x - (pointer.x - drag.last.x),
+        y: cameraCenter.y - (pointer.y - drag.last.y),
+      });
+      drag.last = pointer;
+    }
+  };
+
+  const handlePointerUp = (event: PointerEvent): void => {
+    if (!drag || event.button !== 0) {
+      return;
+    }
+    pointer = readPointer(event);
+    const clicked = !drag.moved;
+    drag = null;
+    if (clicked) {
+      handleClick();
+    }
+  };
+
+  const commandForKey = (event: KeyboardEvent): (() => void) | null => {
+    if (event.code === 'Tab') {
+      return event.shiftKey || state.outcome !== 'ongoing' ? null : cycleAlly;
+    }
+    if (event.code === 'Space') {
+      return event.target instanceof HTMLButtonElement ? null : endPlayerTurn;
+    }
+    if (event.code === 'KeyC') {
+      return toggleStance;
+    }
+    return event.code === 'Escape' ? () => setMode('move') : null;
+  };
+
+  const handleKeyDown = (event: KeyboardEvent): void => {
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    if (PAN_KEYS[event.code]) {
+      event.preventDefault();
+      heldPanKeys.add(event.code);
+      return;
+    }
+    const command = commandForKey(event);
+    if (command) {
+      event.preventDefault();
+      if (!event.repeat) {
+        command();
+      }
+    }
+  };
+
+  const { signal } = listeners;
+  canvas.addEventListener('pointerdown', handlePointerDown, { signal });
+  canvas.addEventListener('pointermove', handlePointerMove, { signal });
+  canvas.addEventListener('pointerup', handlePointerUp, { signal });
+  canvas.addEventListener('pointercancel', () => (drag = null), { signal });
+  canvas.addEventListener('pointerleave', () => (pointer = null), { signal });
+  window.addEventListener('keydown', handleKeyDown, { signal });
+  window.addEventListener('keyup', (event) => heldPanKeys.delete(event.code), { signal });
+  window.addEventListener('blur', () => heldPanKeys.clear(), { signal });
+  focusOnUnit(state.activeUnitId);
+  frameRequest = requestAnimationFrame(runFrame);
+
+  return {
+    getSnapshot,
+    selectAlly: chooseAlly,
+    cycleAlly,
+    setMode,
+    toggleStance,
+    endPlayerTurn,
+    destroy: () => {
+      listeners.abort();
+      cancelAnimationFrame(frameRequest);
+      waiters = [];
+    },
+  };
+}

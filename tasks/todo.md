@@ -276,24 +276,28 @@
 **설명:** HTML5 Canvas 2D Y-정렬 아이소메트릭 렌더러(`src/game/renderer.ts`)로 3프레임 물결, 엄폐물, 4인 용병(시안/크림슨 발밑 링·미니 건조도 바·활성 아군 브래킷), 이동 가능 타일 하이라이트, 사격 호버 명중률/엄폐 배지, 스텝별 걷기 애니메이션, 픽셀 물줄기 + `fx_splash` 물보라 + 플로팅 전투 텍스트를 구현하고, 300~450ms 호흡으로 순차 행동하는 2인 라이벌 AI(`src/game/ai.ts`)와 단위 테스트를 작성한다.
 
 **수락 기준:**
-- [ ] 프롭과 용병 4명이 `x + y` 깊이 기준 Y-정렬과 `imageSmoothingEnabled = false`로 렌더링되며 아군/라이벌 발밑 링과 미니 건조도 바가 명확히 구분된다.
-- [ ] 이동 가능 타일 클릭 시 대각선 방향 전환 + `walk` 애니메이션으로 이동하고, 사격 모드 호버 시 명중률/엄폐 배지가 뜨며, 사격 시 `shoot` → 물줄기 → `fx_splash` → `soaked` 다운이 순서대로 재생된다.
-- [ ] 라이벌 AI가 생존한 라이벌 2명을 엄폐·사거리 기준으로 순차 이동·사격시킨 뒤 플레이어 턴으로 복귀하며 `tests/ai.test.ts`를 통과한다.
+- [x] 프롭과 용병 4명이 `x + y` 깊이 기준 Y-정렬과 `imageSmoothingEnabled = false`로 렌더링되며 아군/라이벌 발밑 링과 미니 건조도 바가 명확히 구분된다.
+- [x] 이동 가능 타일 클릭 시 대각선 방향 전환 + `walk` 애니메이션으로 이동하고, 사격 모드 호버 시 명중률/엄폐 배지가 뜨며, 사격 시 `shoot` → 물줄기 → `fx_splash` → `soaked` 다운이 순서대로 재생된다.
+- [x] 라이벌 AI가 생존한 라이벌 2명을 엄폐·사거리 기준으로 순차 이동·사격시킨 뒤 플레이어 턴으로 복귀하며 `tests/ai.test.ts`를 통과한다.
 
 **검증:**
-- [ ] 테스트 통과: `npm test -- tests/ai.test.ts`
-- [ ] 빌드 성공: `npm run typecheck && npm run lint`
-- [ ] 수동 확인: `/`에서 수 턴 플레이하며 비치파라솔·안전요원 의자 뒤 가림(Y-정렬), 물결 애니메이션, 물보라 이펙트, 라이벌 2인 턴 연출을 확인.
+- [x] 테스트 통과: `npm test -- tests/ai.test.ts`
+- [x] 빌드 성공: `npm run typecheck && npm run lint`
+- [x] 수동 확인: `/`에서 수 턴 플레이하며 비치파라솔·안전요원 의자 뒤 가림(Y-정렬), 물결 애니메이션, 물보라 이펙트, 라이벌 2인 턴 연출을 확인.
 
 **의존성:** 태스크 4, 태스크 8, 태스크 9
 
 **수정 예상 파일:**
 - `src/game/renderer.ts`
 - `src/game/ai.ts`
+- `src/game/battleController.ts`
+- `src/assets/pixelFont.ts`
 - `src/main.ts`
+- `src/styles.css`
 - `tests/ai.test.ts`
+- `tests/renderer.test.ts`
 
-**예상 규모:** Medium (4개 파일)
+**예상 규모:** Large (8개 파일)
 
 ---
 
