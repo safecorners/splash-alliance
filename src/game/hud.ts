@@ -1,6 +1,6 @@
 import type { AssetManifest, MercId } from '../assets/manifest';
 import type { BattleController, BattleSnapshot } from './battleController';
-import { calculateShotPreview, type ShotBlockReason, type Team } from './combat';
+import { calculateShotPreview, canHoldInterrupt, type ShotBlockReason, type Team } from './combat';
 import { createButton, createElement } from './domKit';
 import { createPortrait } from './hireScreen';
 import type { InteractionMode } from './renderer';
@@ -138,6 +138,14 @@ export function describeMode(mode: InteractionMode): string {
   return MODE_LABELS[mode];
 }
 
+export function describeWatchReadiness(unit: Readonly<BattleUnit>): { ready: boolean; tooltip: string } {
+  const { callsign, shootAp } = getMercProfile(unit.id);
+  return {
+    ready: canHoldInterrupt(unit),
+    tooltip: `${callsign} 자동 경계(WATCH): 사격 AP ${shootAp} 이상을 남기고 턴을 끝내면 라이벌 턴에 INTERRUPT! 선제 사격을 예약한다.`,
+  };
+}
+
 export function describeRivalChip(state: BattleState, rivalId: MercId): RivalChipState {
   const { callsign, maxDryness } = getMercProfile(rivalId);
   const rival = getUnit(state, rivalId);
@@ -244,6 +252,7 @@ function createAllyCard(options: BattleHudOptions, mercId: MercId): HudPanel {
   const { callsign, maxAp, maxDryness } = getMercProfile(mercId);
   const portrait = createFramedPortrait(options.assets, mercId, HUD_PORTRAIT_SIZE);
   const badge = createElement('span', { className: 'soaked-badge', text: 'SOAKED' });
+  const watch = createElement('span', { className: 'watch-led', text: 'WATCH' });
   const dryness = createMeter('dry', maxDryness);
   const ap = createMeter('ap', maxAp);
   const element = createButton('ally-card bevel', '', () => options.getController().selectAlly(mercId));
@@ -252,7 +261,10 @@ function createAllyCard(options: BattleHudOptions, mercId: MercId): HudPanel {
   element.append(
     portrait,
     createElement('span', { className: 'ally-dossier' }, [
-      createElement('span', { className: 'callsign', text: callsign }),
+      createElement('span', { className: 'ally-heading' }, [
+        createElement('span', { className: 'callsign', text: callsign }),
+        watch,
+      ]),
       dryness.element,
       ap.element,
     ]),
@@ -269,6 +281,9 @@ function createAllyCard(options: BattleHudOptions, mercId: MercId): HudPanel {
       element.disabled = unit.soaked || isCommandLocked(snapshot);
       element.setAttribute('aria-pressed', String(active));
       element.title = unit.soaked ? `${callsign}: 전투 불능` : `${callsign} 선택 (Tab: 아군 전환)`;
+      const readiness = describeWatchReadiness(unit);
+      watch.hidden = !readiness.ready;
+      watch.title = readiness.tooltip;
       badge.hidden = !unit.soaked;
       dryness.update(unit.dryness);
       ap.update(unit.soaked ? 0 : unit.ap);

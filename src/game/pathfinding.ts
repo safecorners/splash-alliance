@@ -73,6 +73,25 @@ function exploreFrom(
   return settled;
 }
 
+function toGridPath(destination: SearchNode): GridPath {
+  const steps: GridPoint[] = [];
+  for (let node = destination; node.previous !== null; node = node.previous) {
+    steps.unshift(node.point);
+  }
+  return { steps, apCost: destination.apCost };
+}
+
+export function findReachablePaths(
+  map: TacticalMap,
+  start: Readonly<GridPoint>,
+  apBudget: number,
+  occupants: readonly GridOccupant[] = [],
+): GridPath[] {
+  return Array.from(exploreFrom(map, start, apBudget, occupants).values())
+    .filter((node) => node.previous !== null)
+    .map(toGridPath);
+}
+
 export function findReachableTiles(
   map: TacticalMap,
   start: Readonly<GridPoint>,
@@ -92,12 +111,5 @@ export function findPath(
   apBudget: number = Number.POSITIVE_INFINITY,
 ): GridPath | null {
   const destinationNode = exploreFrom(map, start, apBudget, occupants).get(pointKey(destination));
-  if (!destinationNode) {
-    return null;
-  }
-  const steps: GridPoint[] = [];
-  for (let node = destinationNode; node.previous !== null; node = node.previous) {
-    steps.unshift(node.point);
-  }
-  return { steps, apCost: destinationNode.apCost };
+  return destinationNode ? toGridPath(destinationNode) : null;
 }

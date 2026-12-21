@@ -1,9 +1,23 @@
 import type { MercId } from '../assets/manifest';
-import { calculateShotPreview, getDirectionalCover, getGridDistance, hasLineOfSight, type CoverState } from './combat';
+import {
+  calculateShotPreview,
+  canHoldInterrupt,
+  getDirectionalCover,
+  getGridDistance,
+  hasLineOfSight,
+  type CoverState,
+} from './combat';
 import type { GridPoint } from './iso';
-import { findReachableTiles } from './pathfinding';
+import { findReachablePaths } from './pathfinding';
 import { getMercProfile } from './roster';
-import { getLivingUnits, getUnit, STANCE_AP_COST, type BattleState, type BattleUnit } from './state';
+import {
+  getLivingUnits,
+  getUnit,
+  isOnInterruptWatch,
+  STANCE_AP_COST,
+  type BattleState,
+  type BattleUnit,
+} from './state';
 
 export type RivalAction =
   | { type: 'select' }
@@ -28,6 +42,9 @@ const EXPOSURE_WEIGHT = 0.35;
 const RANGE_GAP_WEIGHT = 6;
 const BLOCKED_SIGHT_GAP = 2;
 const CROUCH_READINESS_VALUE = 1;
+const INTERRUPT_RISK_WEIGHT = 0.35;
+const HELD_INTERRUPT_VALUE = 11;
+const CAUTIOUS_TURNS = 6;
 const TRAVEL_AP_WEIGHT = 0.05;
 const COVER_VALUES: Readonly<Record<CoverState, number>> = { none: 0, half: 2, full: 4 };
 
@@ -76,6 +93,25 @@ function scoreExposure(state: BattleState, unit: Readonly<BattleUnit>, threats: 
   }, 0);
 }
 
+function scoreInterruptRisk(
+  state: BattleState,
+  unit: Readonly<BattleUnit>,
+  steps: readonly GridPoint[],
+  watchers: readonly BattleUnit[],
+): number {
+  for (const { x, y } of steps) {
+    const exposed: BattleUnit = { ...unit, x, y, stance: 'stand' };
+    const risks = watchers
+      .map((watcher) => calculateShotPreview(state.map, watcher, exposed))
+      .filter((preview) => preview.canShoot)
+      .map((preview) => scoreVolley(preview.hitChance, preview.damage, unit.dryness, 1));
+    if (risks.length > 0) {
+      return Math.max(...risks);
+    }
+  }
+  return 0;
+}
+
 function measureRangeGap(state: BattleState, unit: Readonly<BattleUnit>, targets: readonly BattleUnit[]): number {
   const { optimalRange } = getMercProfile(unit.id);
   return Math.min(
@@ -85,6 +121,18 @@ function measureRangeGap(state: BattleState, unit: Readonly<BattleUnit>, targets
         (hasLineOfSight(state.map, unit, target) ? 0 : BLOCKED_SIGHT_GAP),
     ),
   );
+}
+
+function getCaution(turn: number): number {
+  return Math.max(0, 1 - (turn - 1) / CAUTIOUS_TURNS);
+}
+
+function scoreHeldInterrupt(unit: Readonly<BattleUnit>, targets: readonly BattleUnit[]): number {
+  const { maxRange } = getMercProfile(unit.id);
+  const expectsContact = targets.some(
+    (target) => getGridDistance(unit, target) <= maxRange + getMercProfile(target.id).maxAp / 2,
+  );
+  return expectsContact && canHoldInterrupt(unit) ? HELD_INTERRUPT_VALUE : 0;
 }
 
 function scorePosition(state: BattleState, unit: Readonly<BattleUnit>, targets: readonly BattleUnit[]): number {
@@ -119,11 +167,13 @@ function listScoredPlans(
   targets: readonly BattleUnit[],
 ): ScoredPlan[] {
   const openingVolleys = listVolleys(state, unit, targets);
-  const positions = [
-    { x: unit.x, y: unit.y, apCost: 0 },
-    ...findReachableTiles(state.map, unit, unit.ap, state.units),
-  ];
-  return positions.flatMap(({ x, y, apCost }) => {
+  const caution = getCaution(state.turn);
+  const watchers = targets.filter((target) => isOnInterruptWatch(state, target.id));
+  const paths = [{ steps: [], apCost: 0 }, ...findReachablePaths(state.map, unit, unit.ap, state.units)];
+  return paths.flatMap(({ steps, apCost }) => {
+    const { x, y } = steps.at(-1) ?? unit;
+    const interruptRisk = scoreInterruptRisk(state, unit, steps, watchers) * INTERRUPT_RISK_WEIGHT * caution;
+    const travelCost = apCost * TRAVEL_AP_WEIGHT + interruptRisk;
     const moves = apCost > 0;
     const moveActions: RivalAction[] = moves ? [{ type: 'move', destination: { x, y } }] : [];
     return openingVolleys
@@ -137,8 +187,9 @@ function listScoredPlans(
           stance: moves ? 'stand' : unit.stance,
         };
         return listStanceOptions(arrived).flatMap((settled) => {
-          const positionValue = scorePosition(state, settled.unit, targets) - apCost * TRAVEL_AP_WEIGHT;
+          const positionValue = scorePosition(state, settled.unit, targets) - travelCost;
           const closingVolleys = opening.apCost > 0 ? [HOLD_FIRE] : listVolleys(state, settled.unit, targets);
+          const heldValue = opening.apCost === 0 ? scoreHeldInterrupt(settled.unit, targets) * caution : 0;
           return closingVolleys.map((closing) => ({
             actions: [
               ...createShotActions(opening),
@@ -146,7 +197,7 @@ function listScoredPlans(
               ...settled.actions,
               ...createShotActions(closing),
             ],
-            score: positionValue + opening.value + closing.value,
+            score: positionValue + opening.value + closing.value + (closing.apCost === 0 ? heldValue : 0),
           }));
         });
       });

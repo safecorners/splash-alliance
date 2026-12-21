@@ -306,7 +306,7 @@ describe('이동과 자세', () => {
 
 describe('물총 사격', () => {
   it('명중 시 AP, 방향, 건조도, 통계를 갱신하고 이전 상태는 보존한다', () => {
-    const state = createState(DUEL_POSITIONS);
+    const state = createState({ ...DUEL_POSITIONS, merc_kai: { ...DUEL_POSITIONS.merc_kai, ap: 0 } });
     const result = fireWaterGun(state, 'merc_rex', 'merc_kai', ALWAYS_HIT);
     const next = requireState(result);
     expect(result).toMatchObject({ resolution: { hit: true, damageDealt: 38 }, preview: { hitChance: 85 } });

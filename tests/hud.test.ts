@@ -6,6 +6,7 @@ import {
   describeMode,
   describeRivalChip,
   describeTurnBanner,
+  describeWatchReadiness,
   findMvp,
   getResultTitle,
   isCommandLocked,
@@ -107,6 +108,20 @@ describe('라이벌 빠른 조준 칩과 모드 표시', () => {
   it('현재 커서 모드를 명확한 이름으로 표시한다', () => {
     expect(describeMode('move')).toBe('[ MOVE MODE ]');
     expect(describeMode('shoot')).toBe('[ AIM MODE ]');
+  });
+});
+
+describe('자동 경계 LED', () => {
+  it('사격 AP 이상을 남긴 생존 아군만 WATCH 준비로 표시하고 턴 종료 효과를 설명한다', () => {
+    const rex = createBattle().units[0];
+    if (!rex) {
+      throw new Error('Missing ally.');
+    }
+    expect(describeWatchReadiness({ ...rex, ap: 4 }).ready).toBe(true);
+    expect(describeWatchReadiness({ ...rex, ap: 3 }).ready).toBe(false);
+    expect(describeWatchReadiness({ ...rex, soaked: true }).ready).toBe(false);
+    expect(describeWatchReadiness(rex).tooltip).toContain('사격 AP 4 이상을 남기고 턴을 끝내면');
+    expect(describeWatchReadiness(rex).tooltip).toContain('INTERRUPT!');
   });
 });
 

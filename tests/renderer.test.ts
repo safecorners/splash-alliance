@@ -13,13 +13,14 @@ import {
   getFireLine,
   getMuzzlePoint,
   getUnitPose,
+  getWatchTag,
   pickUnitAt,
   VIEW_HEIGHT,
   VIEW_WIDTH,
 } from '../src/game/renderer';
 import { MERC_IDS } from '../src/assets/manifest';
 import { buildSquadDraft, getMercProfile } from '../src/game/roster';
-import { createBattleState, type BattleState, type BattleUnit } from '../src/game/state';
+import { createBattleState, endTurn, type BattleState, type BattleUnit } from '../src/game/state';
 
 const PICK_FIRST_RIVALS = () => 0;
 
@@ -119,6 +120,20 @@ describe('전술 미리보기', () => {
   });
 });
 
+describe('전장 WATCH 표시', () => {
+  it('대기 팀에서 사격 AP가 남은 유닛에만 팀별 색상 태그를 단다', () => {
+    const playerTurn = createState();
+    expect(getWatchTag(playerTurn, 'merc_rex')).toBeNull();
+    const rivalTag = getWatchTag(playerTurn, 'merc_kai');
+    const allyTag = getWatchTag(endTurn(playerTurn).state, 'merc_rex');
+    expect(rivalTag?.label).toBe('WATCH');
+    expect(allyTag?.label).toBe('WATCH');
+    expect(rivalTag?.color).not.toBe(allyTag?.color);
+    const spent = { ...playerTurn, units: playerTurn.units.map((unit) => ({ ...unit, ap: 2 })) };
+    expect(getWatchTag(spent, 'merc_kai')).toBeNull();
+  });
+});
+
 describe('전술 배지와 픽셀 글꼴', () => {
   it('사격 가능 여부에 따라 명중률 또는 차단 사유를 표시한다', () => {
     const state = createState();
@@ -136,7 +151,7 @@ describe('전술 배지와 픽셀 글꼴', () => {
   it('전투 문구를 정수 좌표의 픽셀로 그린다', () => {
     const rectangles: number[][] = [];
     const context = { fillStyle: '', fillRect: (...rectangle: number[]) => rectangles.push(rectangle) };
-    for (const text of ['SPLASH -38', 'MISS!', 'SOAKED!', 'NO LINE OF SIGHT!', '2 AP / 6 LEFT']) {
+    for (const text of ['SPLASH -38', 'MISS!', 'SOAKED!', 'NO LINE OF SIGHT!', 'WATCH', 'INTERRUPT!', '2 AP / 6 LEFT']) {
       drawPixelText(context, text, 10.4, 20.6, { color: '#ffffff', scale: 2 });
     }
     expect(rectangles.length).toBeGreaterThan(0);

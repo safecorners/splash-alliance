@@ -1,7 +1,9 @@
-import type { MercId } from '../assets/manifest';
+import { MERC_IDS, type MercId } from '../assets/manifest';
 import type { Direction } from '../assets/spriteRenderer';
 import {
   calculateShotPreview,
+  canHoldInterrupt,
+  getInterruptPriority,
   resolveShot,
   type Combatant,
   type Rng,
@@ -11,7 +13,7 @@ import {
   type Team,
 } from './combat';
 import { getFacingDirection, type GridPoint } from './iso';
-import { createWaterparkMap, type SpawnPoint, type TacticalMap } from './mapData';
+import { createWaterparkMap, getMoveCost, type SpawnPoint, type TacticalMap } from './mapData';
 import { findPath, findReachableTiles, type GridPath, type ReachableTile } from './pathfinding';
 import { buildSquadDraft, getMercProfile, type SquadDraft } from './roster';
 
@@ -62,12 +64,42 @@ export interface RejectedAction {
 }
 
 export type ActionResult<Details extends object = object> = ({ ok: true; state: BattleState } & Details) | RejectedAction;
-export type MoveResult = ActionResult<{ path: GridPath }>;
-export type ShotResult = ActionResult<{ preview: ShotPreview; resolution: ShotResolution }>;
+
+export interface InterruptEvent {
+  watcherId: MercId;
+  targetId: MercId;
+  preview: ShotPreview;
+  resolution: ShotResolution;
+  stateBeforeInterrupt: BattleState;
+  stateAfterInterrupt: BattleState;
+}
+
+export type MoveResult = ActionResult<{
+  path: GridPath;
+  interrupt: InterruptEvent | null;
+  interruptedAt: GridPoint | null;
+}>;
+
+interface CompletedShot {
+  preview: ShotPreview;
+  resolution: ShotResolution;
+  interrupt: InterruptEvent | null;
+  cancelledByInterrupt: false;
+}
+
+interface CancelledShot {
+  preview: ShotPreview;
+  resolution: null;
+  interrupt: InterruptEvent;
+  cancelledByInterrupt: true;
+}
+
+export type ShotResult = ActionResult<CompletedShot | CancelledShot>;
 
 export const STANCE_AP_COST = 2;
 
 const PHASE_TEAMS: Readonly<Record<TurnPhase, Team>> = { player: 'ally', rival: 'rival' };
+const INTERRUPT_LOG_PREFIX = '⚡ INTERRUPT! ';
 const EMPTY_STATS: Readonly<UnitStats> = { shotsFired: 0, hits: 0, damageDealt: 0 };
 
 function createUnit(id: MercId, team: Team, spawn: Readonly<SpawnPoint>): BattleUnit {
@@ -122,16 +154,27 @@ export function getUnit(state: BattleState, unitId: MercId): Readonly<BattleUnit
   return state.units.find((unit) => unit.id === unitId) ?? null;
 }
 
-export function getActiveUnit(state: BattleState): Readonly<BattleUnit> {
-  const unit = getUnit(state, state.activeUnitId);
+function requireUnit(state: BattleState, unitId: MercId): Readonly<BattleUnit> {
+  const unit = getUnit(state, unitId);
   if (!unit) {
-    throw new Error(`Active unit ${state.activeUnitId} is missing.`);
+    throw new Error(`Unit ${unitId} is missing.`);
   }
   return unit;
 }
 
+export function getActiveUnit(state: BattleState): Readonly<BattleUnit> {
+  return requireUnit(state, state.activeUnitId);
+}
+
 export function getLivingUnits(state: BattleState, team: Team): Readonly<BattleUnit>[] {
   return state.units.filter((unit) => unit.team === team && !unit.soaked);
+}
+
+export function isOnInterruptWatch(state: BattleState, unitId: MercId): boolean {
+  const unit = getUnit(state, unitId);
+  return (
+    unit !== null && state.outcome === 'ongoing' && unit.team !== PHASE_TEAMS[state.phase] && canHoldInterrupt(unit)
+  );
 }
 
 export function getUnitStats(state: BattleState, unitId: MercId): Readonly<UnitStats> {
@@ -172,57 +215,6 @@ export function selectAlly(state: BattleState, unitId: MercId): ActionResult {
   return selectUnit(state, unitId);
 }
 
-export function moveUnit(state: BattleState, unitId: MercId, destination: Readonly<GridPoint>): MoveResult {
-  const acting = findActingUnit(state, unitId);
-  if (!acting.ok) {
-    return acting;
-  }
-  const { unit } = acting;
-  if (unit.x === destination.x && unit.y === destination.y) {
-    return reject(state, 'already_there');
-  }
-  const path = findPath(state.map, unit, destination, state.units);
-  if (!path) {
-    return reject(state, 'unreachable');
-  }
-  if (path.apCost > unit.ap) {
-    return reject(state, 'insufficient_ap');
-  }
-  const facing = getFacingDirection(path.steps.at(-2) ?? unit, destination) ?? unit.facing;
-  const moved = replaceUnit(state, {
-    ...unit,
-    x: destination.x,
-    y: destination.y,
-    ap: unit.ap - path.apCost,
-    facing,
-    stance: 'stand',
-  });
-  return {
-    ok: true,
-    state: appendLog(moved, `${getMercProfile(unitId).callsign} 이동 (${path.apCost} AP).`),
-    path,
-  };
-}
-
-export function moveActiveUnit(state: BattleState, destination: Readonly<GridPoint>): MoveResult {
-  return moveUnit(state, state.activeUnitId, destination);
-}
-
-export function toggleUnitStance(state: BattleState, unitId: MercId = state.activeUnitId): ActionResult {
-  const acting = findActingUnit(state, unitId);
-  if (!acting.ok) {
-    return acting;
-  }
-  const { unit } = acting;
-  if (unit.ap < STANCE_AP_COST) {
-    return reject(state, 'insufficient_ap');
-  }
-  const stance = unit.stance === 'stand' ? 'crouch' : 'stand';
-  const toggled = replaceUnit(state, { ...unit, stance, ap: unit.ap - STANCE_AP_COST });
-  const stanceLabel = stance === 'crouch' ? '웅크리기' : '일어서기';
-  return { ok: true, state: appendLog(toggled, `${getMercProfile(unitId).callsign} ${stanceLabel}.`) };
-}
-
 function evaluateOutcome(state: BattleState): BattleOutcome {
   if (getLivingUnits(state, 'rival').length === 0) {
     return 'ally_victory';
@@ -254,6 +246,162 @@ function describeShot(attackerId: MercId, targetId: MercId, resolution: Readonly
   return `${attackLabel}: 명중 -${resolution.damageDealt}.${soakedLabel}`;
 }
 
+function applyShot(
+  state: BattleState,
+  attackerId: MercId,
+  targetId: MercId,
+  rng?: Rng,
+  logPrefix = '',
+): { state: BattleState; preview: ShotPreview; resolution: ShotResolution } {
+  const attacker = requireUnit(state, attackerId);
+  const target = requireUnit(state, targetId);
+  const preview = calculateShotPreview(state.map, attacker, target);
+  const resolution = resolveShot(preview, target, rng);
+  const attackerFired = replaceUnit(state, {
+    ...attacker,
+    ap: attacker.ap - preview.apCost,
+    facing: getFacingDirection(attacker, target) ?? attacker.facing,
+  });
+  const targetSplashed = replaceUnit(attackerFired, {
+    ...target,
+    dryness: resolution.remainingDryness,
+    soaked: resolution.targetSoaked,
+  });
+  const recorded = appendLog(
+    recordShot(targetSplashed, attackerId, resolution),
+    `${logPrefix}${describeShot(attackerId, targetId, resolution)}`,
+  );
+  return { state: { ...recorded, outcome: evaluateOutcome(recorded) }, preview, resolution };
+}
+
+function findInterruptWatcher(
+  state: BattleState,
+  intruder: Readonly<BattleUnit>,
+  priorityToBeat = Number.NEGATIVE_INFINITY,
+): Readonly<BattleUnit> | null {
+  const candidates = state.units
+    .filter((unit) => isOnInterruptWatch(state, unit.id))
+    .map((watcher) => ({
+      watcher,
+      priority: getInterruptPriority(watcher),
+      preview: calculateShotPreview(state.map, watcher, intruder),
+    }))
+    .filter(({ priority, preview }) => preview.canShoot && priority > priorityToBeat)
+    .sort(
+      (first, second) =>
+        second.priority - first.priority ||
+        second.preview.hitChance - first.preview.hitChance ||
+        MERC_IDS.indexOf(first.watcher.id) - MERC_IDS.indexOf(second.watcher.id),
+    );
+  return candidates[0]?.watcher ?? null;
+}
+
+function handOverSoakedActiveUnit(state: BattleState): BattleState {
+  const active = getActiveUnit(state);
+  const successor = active.soaked ? getLivingUnits(state, active.team)[0] : null;
+  return successor ? { ...state, activeUnitId: successor.id } : state;
+}
+
+function fireInterruptShot(
+  state: BattleState,
+  watcher: Readonly<BattleUnit>,
+  target: Readonly<BattleUnit>,
+  rng?: Rng,
+): InterruptEvent {
+  const shot = applyShot(state, watcher.id, target.id, rng, INTERRUPT_LOG_PREFIX);
+  return {
+    watcherId: watcher.id,
+    targetId: target.id,
+    preview: shot.preview,
+    resolution: shot.resolution,
+    stateBeforeInterrupt: state,
+    stateAfterInterrupt: handOverSoakedActiveUnit(shot.state),
+  };
+}
+
+function walkUntilInterrupted(
+  state: BattleState,
+  unit: Readonly<BattleUnit>,
+  route: readonly GridPoint[],
+): { mover: Readonly<BattleUnit>; path: GridPath; watcher: Readonly<BattleUnit> | null } {
+  const steps: GridPoint[] = [];
+  let mover = unit;
+  for (const step of route) {
+    mover = {
+      ...mover,
+      x: step.x,
+      y: step.y,
+      ap: mover.ap - getMoveCost(state.map, step.x, step.y),
+      facing: getFacingDirection(mover, step) ?? mover.facing,
+      stance: 'stand',
+    };
+    steps.push(step);
+    const watcher = findInterruptWatcher(state, mover);
+    if (watcher) {
+      return { mover, path: { steps, apCost: unit.ap - mover.ap }, watcher };
+    }
+  }
+  return { mover, path: { steps, apCost: unit.ap - mover.ap }, watcher: null };
+}
+
+export function moveUnit(
+  state: BattleState,
+  unitId: MercId,
+  destination: Readonly<GridPoint>,
+  rng?: Rng,
+): MoveResult {
+  const acting = findActingUnit(state, unitId);
+  if (!acting.ok) {
+    return acting;
+  }
+  const { unit } = acting;
+  if (unit.x === destination.x && unit.y === destination.y) {
+    return reject(state, 'already_there');
+  }
+  const route = findPath(state.map, unit, destination, state.units);
+  if (!route) {
+    return reject(state, 'unreachable');
+  }
+  if (route.apCost > unit.ap) {
+    return reject(state, 'insufficient_ap');
+  }
+  const { mover, path, watcher } = walkUntilInterrupted(state, unit, route.steps);
+  const arrived = appendLog(
+    replaceUnit(state, mover),
+    `${getMercProfile(unitId).callsign} 이동 (${path.apCost} AP).`,
+  );
+  if (!watcher) {
+    return { ok: true, state: arrived, path, interrupt: null, interruptedAt: null };
+  }
+  const interrupt = fireInterruptShot(arrived, watcher, mover, rng);
+  return {
+    ok: true,
+    state: interrupt.stateAfterInterrupt,
+    path,
+    interrupt,
+    interruptedAt: { x: mover.x, y: mover.y },
+  };
+}
+
+export function moveActiveUnit(state: BattleState, destination: Readonly<GridPoint>): MoveResult {
+  return moveUnit(state, state.activeUnitId, destination);
+}
+
+export function toggleUnitStance(state: BattleState, unitId: MercId = state.activeUnitId): ActionResult {
+  const acting = findActingUnit(state, unitId);
+  if (!acting.ok) {
+    return acting;
+  }
+  const { unit } = acting;
+  if (unit.ap < STANCE_AP_COST) {
+    return reject(state, 'insufficient_ap');
+  }
+  const stance = unit.stance === 'stand' ? 'crouch' : 'stand';
+  const toggled = replaceUnit(state, { ...unit, stance, ap: unit.ap - STANCE_AP_COST });
+  const stanceLabel = stance === 'crouch' ? '웅크리기' : '일어서기';
+  return { ok: true, state: appendLog(toggled, `${getMercProfile(unitId).callsign} ${stanceLabel}.`) };
+}
+
 export function fireWaterGun(state: BattleState, attackerId: MercId, targetId: MercId, rng?: Rng): ShotResult {
   const acting = findActingUnit(state, attackerId);
   if (!acting.ok) {
@@ -268,22 +416,20 @@ export function fireWaterGun(state: BattleState, attackerId: MercId, targetId: M
   if (preview.reason !== null) {
     return reject(state, preview.reason);
   }
-  const resolution = resolveShot(preview, target, rng);
-  const attackerFired = replaceUnit(state, {
-    ...attacker,
-    ap: attacker.ap - preview.apCost,
-    facing: getFacingDirection(attacker, target) ?? attacker.facing,
-  });
-  const targetSplashed = replaceUnit(attackerFired, {
-    ...target,
-    dryness: resolution.remainingDryness,
-    soaked: resolution.targetSoaked,
-  });
-  const recorded = appendLog(
-    recordShot(targetSplashed, attackerId, resolution),
-    describeShot(attackerId, targetId, resolution),
-  );
-  return { ok: true, state: { ...recorded, outcome: evaluateOutcome(recorded) }, preview, resolution };
+  const watcher = findInterruptWatcher(state, attacker, getInterruptPriority(attacker));
+  const interrupt = watcher ? fireInterruptShot(state, watcher, attacker, rng) : null;
+  if (interrupt?.resolution.targetSoaked) {
+    return {
+      ok: true,
+      state: interrupt.stateAfterInterrupt,
+      preview,
+      resolution: null,
+      interrupt,
+      cancelledByInterrupt: true,
+    };
+  }
+  const shot = applyShot(interrupt?.stateAfterInterrupt ?? state, attackerId, targetId, rng);
+  return { ok: true, ...shot, interrupt, cancelledByInterrupt: false };
 }
 
 export function endTurn(state: BattleState): ActionResult {

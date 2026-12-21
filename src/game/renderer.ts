@@ -17,7 +17,7 @@ import {
   preparePixelContext,
   type Direction,
 } from '../assets/spriteRenderer';
-import type { ShotBlockReason, ShotPreview } from './combat';
+import type { ShotBlockReason, ShotPreview, Team } from './combat';
 import {
   depthKey,
   getFacingDirection,
@@ -33,7 +33,7 @@ import {
 import { getMoveCost, getTileAt, type TacticalMap } from './mapData';
 import type { GridPath, ReachableTile } from './pathfinding';
 import { getMercProfile } from './roster';
-import { getActiveUnit, type BattleState, type BattleUnit } from './state';
+import { getActiveUnit, getUnit, isOnInterruptWatch, type BattleState, type BattleUnit } from './state';
 
 export const VIEW_WIDTH = 640;
 export const VIEW_HEIGHT = 360;
@@ -53,6 +53,7 @@ const STREAM_ARC = 0.08;
 const TEXT_RISE = 22;
 const TEAM_RING_HALF_HEIGHTS = [9, 10, 11] as const;
 const BAR_OFFSET_Y = 52;
+const WATCH_TAG_GAP = 4;
 const UNIT_BODY = { halfWidth: 12, height: 44, below: 5 } as const;
 const COLORS = {
   void: '#0b2a33',
@@ -74,6 +75,7 @@ const COLORS = {
   amber: '#ffc04d',
   cyan: '#5cecff',
 } as const;
+const WATCH_TAG_COLORS: Readonly<Record<Team, string>> = { ally: COLORS.cyan, rival: COLORS.amber };
 const STREAM_COLORS = ['#ffffff', '#8df4ff', '#38c6ff'] as const;
 const ANIMATION_FPS: Readonly<Record<MercAction, number>> = { idle: 2, walk: 10, crouch: 2, shoot: 8, soaked: 4 };
 const MUZZLE_OFFSETS: Readonly<Record<Direction, ScreenPoint>> = {
@@ -448,6 +450,25 @@ function drawDrynessBars(context: CanvasRenderingContext2D, posedUnits: readonly
   }
 }
 
+export function getWatchTag(state: BattleState, unitId: MercId): { label: string; color: string } | null {
+  const unit = getUnit(state, unitId);
+  return unit && isOnInterruptWatch(state, unitId) ? { label: 'WATCH', color: WATCH_TAG_COLORS[unit.team] } : null;
+}
+
+function drawWatchTags(context: CanvasRenderingContext2D, scene: BattleScene, posedUnits: readonly PosedUnit[]): void {
+  for (const { unit, foot } of posedUnits) {
+    const tag = getWatchTag(scene.state, unit.id);
+    if (tag) {
+      const { width, height } = measurePixelText(tag.label, scene.textScale);
+      const left = Math.round(foot.x - width / 2);
+      const top = foot.y - BAR_OFFSET_Y - WATCH_TAG_GAP - height;
+      context.fillStyle = COLORS.outline;
+      context.fillRect(left - 2, top - 2, width + 4, height + 4);
+      drawPixelText(context, tag.label, left, top, { color: tag.color, scale: scene.textScale });
+    }
+  }
+}
+
 function drawStream(
   context: CanvasRenderingContext2D,
   effect: Extract<BattleEffect, { kind: 'stream' }>,
@@ -688,6 +709,7 @@ export function renderBattle(context: CanvasRenderingContext2D, assets: Renderer
   drawUnitMarkers(context, scene, posedUnits);
   drawSortedSprites(context, assets, scene, posedUnits, origin);
   drawDrynessBars(context, posedUnits);
+  drawWatchTags(context, scene, posedUnits);
   if (scene.path) {
     drawPathSteps(context, scene.state.map, scene.path, origin);
   }

@@ -49,6 +49,7 @@ export const MAX_HIT_CHANCE = 95;
 export const RANGE_PENALTY_PER_TILE = 10;
 export const CROUCH_ATTACK_BONUS = 10;
 export const CROUCH_DEFENSE_PENALTY = 15;
+export const CROUCH_INTERRUPT_BONUS = 2;
 export const COVER_PENALTIES: Readonly<Record<CoverState, number>> = { none: 0, half: 25, full: 45 };
 
 export function getGridDistance(from: Readonly<GridPoint>, to: Readonly<GridPoint>): number {
@@ -158,6 +159,14 @@ function findBlockReason(
     return 'no_line_of_sight';
   }
   return attacker.ap < shot.apCost ? 'insufficient_ap' : null;
+}
+
+export function canHoldInterrupt(unit: Readonly<Combatant>): boolean {
+  return !unit.soaked && unit.ap >= getMercProfile(unit.id).shootAp;
+}
+
+export function getInterruptPriority(unit: Readonly<Combatant>): number {
+  return unit.ap + (unit.stance === 'crouch' ? CROUCH_INTERRUPT_BONUS : 0);
 }
 
 export function calculateHitChance(

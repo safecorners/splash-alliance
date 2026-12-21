@@ -1,6 +1,6 @@
 import type { MercId } from '../assets/manifest';
 import { chooseNextRivalAction, type RivalAction } from './ai';
-import { calculateShotPreview } from './combat';
+import { calculateShotPreview, type ShotResolution } from './combat';
 import { getCursorCss, resolveBattleCursor, type CursorHover } from './cursors';
 import { getFacingDirection, gridToScreen, isInsideGrid, screenToGrid, type GridPoint, type ScreenPoint } from './iso';
 import { describeApShortage, describeMoveDenial, describeShotDenial, NO_TARGET_NOTICE } from './notices';
@@ -36,6 +36,7 @@ import {
   toggleUnitStance,
   type BattleState,
   type BattleUnit,
+  type InterruptEvent,
 } from './state';
 
 const STEP_MS = 190;
@@ -49,12 +50,14 @@ const TEXT_MS = 1100;
 const CAMERA_EASE_MS = 140;
 const CAMERA_PAN_PER_MS = 0.32;
 const RETICLE_MS = 420;
+const INTERRUPT_LOCK_MS = 520;
+const INTERRUPT_TEXT_OFFSET_Y = -92;
 const DRAG_THRESHOLD = 7;
 const LARGE_CANVAS_WIDTH = 900;
 const UNIT_NOTICE_OFFSET_Y = -92;
 const GROUND_NOTICE_OFFSET_Y = -26;
 const MISS_OVERSHOOT = 0.7;
-const TEXT_COLORS = { hit: '#5cecff', miss: '#ffffff', soaked: '#ffc04d', denied: '#ff7a6b' } as const;
+const TEXT_COLORS = { hit: '#5cecff', miss: '#ffffff', soaked: '#ffc04d', denied: '#ff7a6b', interrupt: '#ffd23f' } as const;
 const PAN_KEYS: Readonly<Record<string, ScreenPoint>> = {
   KeyW: { x: 0, y: -1 },
   ArrowUp: { x: 0, y: -1 },
@@ -160,33 +163,18 @@ export function createBattleController(options: BattleControllerOptions): Battle
     cameraFocus = () => center;
   };
 
-  const animateMove = async (unitId: MercId, destination: Readonly<GridPoint>): Promise<boolean> => {
-    const start = getUnit(state, unitId);
-    const result = moveUnit(state, unitId, destination);
-    if (!start || !result.ok) {
-      return false;
-    }
-    motions.set(unitId, {
-      kind: 'walk',
-      route: [{ x: start.x, y: start.y }, ...result.path.steps],
-      startedAt: now,
-      stepMs: STEP_MS,
-    });
-    focusOnUnit(unitId);
-    commit(result.state);
-    await wait(result.path.steps.length * STEP_MS);
-    motions.delete(unitId);
-    return true;
-  };
-
-  const animateShot = async (attackerId: MercId, targetId: MercId): Promise<boolean> => {
+  const playShot = async (
+    attackerId: MercId,
+    targetId: MercId,
+    resolution: Readonly<ShotResolution>,
+    stateAtImpact: BattleState,
+  ): Promise<void> => {
     const attacker = getUnit(state, attackerId);
     const target = getUnit(state, targetId);
-    const result = fireWaterGun(state, attackerId, targetId);
-    if (!attacker || !target || !result.ok) {
-      return false;
+    if (!attacker || !target) {
+      throw new Error('Shot participants are missing.');
     }
-    const { hit, damageDealt, targetSoaked } = result.resolution;
+    const { hit, damageDealt, targetSoaked } = resolution;
     const facing = getFacingDirection(attacker, target) ?? attacker.facing;
     const targetFoot = gridToScreen(target.x, target.y);
     const chest = getChestPoint(target);
@@ -209,7 +197,7 @@ export function createBattleController(options: BattleControllerOptions): Battle
       durationMs: travelMs * 2 + STREAM_LINGER_MS,
     });
     await wait(travelMs);
-    commit(result.state);
+    commit(stateAtImpact);
     if (targetSoaked) {
       motions.set(targetId, { kind: 'action', animation: 'soaked', facing: target.facing, startedAt: now });
     }
@@ -240,6 +228,67 @@ export function createBattleController(options: BattleControllerOptions): Battle
     if (targetSoaked) {
       await wait(SOAKED_MS);
       motions.delete(targetId);
+    }
+  };
+
+  const playInterrupt = async (interrupt: Readonly<InterruptEvent>): Promise<void> => {
+    const { watcherId, targetId, resolution, stateAfterInterrupt } = interrupt;
+    const watcher = getUnit(state, watcherId);
+    const target = getUnit(state, targetId);
+    if (!watcher || !target) {
+      throw new Error('Interrupt participants are missing.');
+    }
+    const watcherFoot = gridToScreen(watcher.x, watcher.y);
+    focusBetween(watcher, target);
+    pushReticle(target, false);
+    effects.push({
+      kind: 'text',
+      at: { x: watcherFoot.x, y: watcherFoot.y + INTERRUPT_TEXT_OFFSET_Y },
+      text: 'INTERRUPT!',
+      color: TEXT_COLORS.interrupt,
+      startedAt: now,
+      durationMs: TEXT_MS,
+    });
+    await wait(INTERRUPT_LOCK_MS);
+    await playShot(watcherId, targetId, resolution, stateAfterInterrupt);
+    if (resolution.targetSoaked && state.phase === 'player' && state.outcome === 'ongoing') {
+      mode = 'move';
+      focusOnUnit(state.activeUnitId);
+    }
+  };
+
+  const animateMove = async (unitId: MercId, destination: Readonly<GridPoint>): Promise<boolean> => {
+    const start = getUnit(state, unitId);
+    const result = moveUnit(state, unitId, destination);
+    if (!start || !result.ok) {
+      return false;
+    }
+    motions.set(unitId, {
+      kind: 'walk',
+      route: [{ x: start.x, y: start.y }, ...result.path.steps],
+      startedAt: now,
+      stepMs: STEP_MS,
+    });
+    focusOnUnit(unitId);
+    commit(result.interrupt?.stateBeforeInterrupt ?? result.state);
+    await wait(result.path.steps.length * STEP_MS);
+    motions.delete(unitId);
+    if (result.interrupt) {
+      await playInterrupt(result.interrupt);
+    }
+    return true;
+  };
+
+  const animateShot = async (attackerId: MercId, targetId: MercId): Promise<boolean> => {
+    const result = fireWaterGun(state, attackerId, targetId);
+    if (!result.ok) {
+      return false;
+    }
+    if (result.interrupt) {
+      await playInterrupt(result.interrupt);
+    }
+    if (!result.cancelledByInterrupt) {
+      await playShot(attackerId, targetId, result.resolution, result.state);
     }
     return true;
   };

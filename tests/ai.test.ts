@@ -12,6 +12,7 @@ import {
   getUnit,
   moveUnit,
   selectUnit,
+  isOnInterruptWatch,
   toggleUnitStance,
   type ActionResult,
   type BattleState,
@@ -57,7 +58,7 @@ function applyAction(state: BattleState, unitId: MercId, action: RivalAction, rn
     case 'select':
       return requireState(selectUnit(state, unitId));
     case 'move':
-      return requireState(moveUnit(state, unitId, action.destination));
+      return requireState(moveUnit(state, unitId, action.destination, rng));
     case 'crouch':
       return requireState(toggleUnitStance(state, unitId));
     case 'shoot':
@@ -221,7 +222,53 @@ describe('라이벌 AI 행동 결정', () => {
     expect(requireUnit(finished, 'merc_rex').soaked).toBe(true);
   });
 
-  it('모든 편성에서 두 라이벌이 규칙 위반 없이 행동하고 대기만 하는 아군을 제한 턴 안에 적신다', () => {
+  it('경계 중인 아군에게 이동을 저지당하거나 젖어도 무한 반복 없이 행동을 마친다', () => {
+    const state = createRivalTurn({
+      merc_rex: { x: 2, y: 6 },
+      merc_vix: { x: 0, y: 11, soaked: true, dryness: 0 },
+      merc_kai: { x: 9, y: 6 },
+      merc_bruno: { x: 11, y: 0 },
+    });
+    const survived = playUnit(state, 'merc_kai', ALWAYS_MISS);
+    expect(survived.state.stats.merc_rex?.shotsFired).toBeGreaterThan(0);
+    expect(survived.actions.some((action) => action.type === 'shoot')).toBe(true);
+    const fragile = { ...state, units: state.units.map((unit) => ({ ...unit, dryness: Math.min(unit.dryness, 10) })) };
+    const downed = playUnit(fragile, 'merc_kai', ALWAYS_HIT);
+    expect(requireUnit(downed.state, 'merc_kai').soaked).toBe(true);
+    expect(downed.actions.at(-1)?.type).toBe('move');
+    expect(downed.state.activeUnitId).toBe('merc_bruno');
+  });
+
+  it('WATCH 아군의 사선에는 무턱대고 들어서지 않고 경계가 풀린 아군에게는 접근한다', () => {
+    const positions = {
+      merc_rex: { x: 5, y: 9 },
+      merc_vix: { x: 0, y: 11, soaked: true, dryness: 0 },
+      merc_kai: { x: 3, y: 5, ap: 4 },
+      merc_bruno: { x: 11, y: 0 },
+    };
+    const watched = createRivalTurn(positions);
+    const spent = createRivalTurn({ ...positions, merc_rex: { ...positions.merc_rex, ap: 0 } });
+    expect(playUnit(watched, 'merc_kai', ALWAYS_MISS).state.stats.merc_rex?.shotsFired).toBe(0);
+    const advance = requireUnit(playUnit(spent, 'merc_kai', ALWAYS_MISS).state, 'merc_kai');
+    expect(Math.abs(advance.x - 5) + Math.abs(advance.y - 9)).toBeLessThanOrEqual(5);
+  });
+
+  it('이번 턴에 사격할 수 없지만 접촉이 임박하면 사격 AP를 남겨 경계한다', () => {
+    const state = createRivalTurn({
+      merc_rex: { x: 1, y: 6 },
+      merc_vix: { x: 0, y: 11, soaked: true, dryness: 0 },
+      merc_kai: { x: 11, y: 0 },
+      merc_bruno: { x: 9, y: 6, ap: 5 },
+    });
+    const { state: finished, actions } = playUnit(state, 'merc_bruno', ALWAYS_MISS);
+    expect(actions.every((action) => action.type !== 'shoot')).toBe(true);
+    expect(isOnInterruptWatch(requireState(endTurn(finished)), 'merc_bruno')).toBe(true);
+  });
+
+  it.each([
+    ['경계 사격으로 응전하는', true],
+    ['AP를 모두 소진한', false],
+  ])('모든 편성에서 두 라이벌이 규칙 위반 없이 행동하고 %s 아군과의 전투를 제한 턴 안에 결판낸다', (_label, watching) => {
     const pairs = MERC_IDS.flatMap((first, index) =>
       MERC_IDS.slice(index + 1).map((second): [MercId, MercId] => [first, second]),
     );
@@ -235,14 +282,19 @@ describe('라이벌 AI 행동 결정', () => {
       const actedRivals = new Set<MercId>();
       while (state.outcome === 'ongoing') {
         expect(state.turn).toBeLessThan(15);
-        const rivalTurn = requireState(endTurn(state));
+        const turned = requireState(endTurn(state));
+        const rivalTurn = watching
+          ? turned
+          : { ...turned, units: turned.units.map((unit) => (unit.team === 'ally' ? { ...unit, ap: 0 } : unit)) };
         const finished = playRivalTurn(rivalTurn, rng);
         finished.units
           .filter((unit) => unit.team === 'rival' && unit.ap < requireUnit(rivalTurn, unit.id).ap)
           .forEach((unit) => actedRivals.add(unit.id));
         state = finished.outcome === 'ongoing' ? requireState(endTurn(finished)) : finished;
       }
-      expect(state.outcome).toBe('rival_victory');
+      if (!watching) {
+        expect(state.outcome).toBe('rival_victory');
+      }
       expect(actedRivals.size).toBe(2);
     });
   });

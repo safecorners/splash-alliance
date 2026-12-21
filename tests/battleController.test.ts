@@ -109,6 +109,112 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+async function advanceAsync(durationMs: number): Promise<void> {
+  for (let elapsed = 0; elapsed < durationMs; elapsed += 16) {
+    advance(16);
+    for (let tick = 0; tick < 6; tick += 1) {
+      await Promise.resolve();
+    }
+  }
+}
+
+async function advanceUntil(condition: () => boolean): Promise<void> {
+  for (let frame = 0; frame < 600 && !condition(); frame += 1) {
+    await advanceAsync(16);
+  }
+  expect(condition()).toBe(true);
+}
+
+function hasText(text: string): boolean {
+  return lastScene().effects.some((effect) => effect.kind === 'text' && effect.text === text);
+}
+
+function countStreams(): number {
+  const streams = (rendered.scenes as BattleScene[]).flatMap(({ effects }) =>
+    effects.filter((effect) => effect.kind === 'stream'),
+  );
+  return new Set(streams).size;
+}
+
+function readUnit(unitId: MercId): Readonly<BattleUnit> {
+  const unit = getUnit(controller.getSnapshot().state, unitId);
+  if (!unit) {
+    throw new Error(`Missing unit ${unitId}.`);
+  }
+  return unit;
+}
+
+describe('자동 인터럽트 연출', () => {
+  beforeEach(() => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('이동 저지는 걷기, INTERRUPT!, 물줄기 명중 순으로 진행하고 명중 순간에만 피해를 반영한다', async () => {
+    start({ merc_kai: { x: 0, y: 9 }, merc_bruno: { ap: 0 } });
+    click({ x: 1, y: 10 });
+    await advanceAsync(16);
+    expect(lastScene().motions.get('merc_rex')).toMatchObject({
+      kind: 'walk',
+      route: [
+        { x: 4, y: 10 },
+        { x: 3, y: 10 },
+      ],
+    });
+    expect(readUnit('merc_rex')).toMatchObject({ x: 3, y: 10, ap: 9, dryness: 100 });
+    expect(readUnit('merc_kai').ap).toBe(12);
+    expect(hasText('INTERRUPT!')).toBe(false);
+    await advanceUntil(() => hasText('INTERRUPT!'));
+    expect(lastScene().motions.has('merc_rex')).toBe(false);
+    expect(lastScene().effects).toContainEqual(expect.objectContaining({ kind: 'reticle', blocked: false }));
+    await advanceUntil(() => countStreams() === 1);
+    expect(readUnit('merc_rex').dryness).toBe(100);
+    await advanceUntil(() => hasText('SPLASH -30'));
+    expect(readUnit('merc_rex')).toMatchObject({ x: 3, y: 10, ap: 9, dryness: 70 });
+    expect(readUnit('merc_kai').ap).toBe(9);
+    await advanceUntil(() => !controller.getSnapshot().busy);
+    expect(countStreams()).toBe(1);
+  });
+
+  it('공격자가 버티면 선제 사격과 본 사격을 이어서 연출하고 피해를 차례로 반영한다', async () => {
+    start({ merc_kai: { x: 4, y: 8 }, merc_bruno: { ap: 0 } });
+    click({ x: 4, y: 8 });
+    await advanceUntil(() => hasText('SPLASH -30'));
+    expect(readUnit('merc_rex')).toMatchObject({ dryness: 70, ap: 10 });
+    expect(readUnit('merc_kai')).toMatchObject({ dryness: 85, ap: 9 });
+    await advanceUntil(() => hasText('SPLASH -38'));
+    expect(readUnit('merc_rex').ap).toBe(6);
+    expect(readUnit('merc_kai').dryness).toBe(47);
+    await advanceUntil(() => !controller.getSnapshot().busy);
+    expect(countStreams()).toBe(2);
+  });
+
+  it('공격자가 젖으면 취소된 사격을 연출하지 않고 생존 아군에게 조작을 넘긴다', async () => {
+    start({ merc_kai: { x: 4, y: 8 }, merc_bruno: { ap: 0 }, merc_rex: { dryness: 20 } });
+    controller.setMode('shoot');
+    click({ x: 4, y: 8 });
+    await advanceUntil(() => !controller.getSnapshot().busy);
+    expect(countStreams()).toBe(1);
+    expect(readUnit('merc_rex')).toMatchObject({ soaked: true, ap: 10 });
+    expect(readUnit('merc_kai').dryness).toBe(85);
+    expect(controller.getSnapshot()).toMatchObject({ mode: 'move', state: { activeUnitId: 'merc_vix' } });
+  });
+
+  it('라이벌 턴에 마지막 라이벌이 선제 사격으로 젖으면 승리로 끝난다', async () => {
+    start({
+      merc_rex: { x: 4, y: 8 },
+      merc_kai: { x: 4, y: 4, dryness: 10 },
+      merc_bruno: { soaked: true, dryness: 0 },
+    });
+    controller.endPlayerTurn();
+    await advanceUntil(() => !controller.getSnapshot().busy);
+    expect(controller.getSnapshot().state.outcome).toBe('ally_victory');
+  });
+});
+
 describe('재기드 얼라이언스식 전투 조작', () => {
   it('우클릭이 기본 메뉴를 막고 이동과 조준 모드 및 커서를 즉시 순환한다', () => {
     start();

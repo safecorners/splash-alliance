@@ -2,6 +2,7 @@ import {
   COVER_PENALTIES,
   CROUCH_ATTACK_BONUS,
   CROUCH_DEFENSE_PENALTY,
+  CROUCH_INTERRUPT_BONUS,
   MAX_HIT_CHANCE,
   MIN_HIT_CHANCE,
 } from './combat';
@@ -96,6 +97,11 @@ export const TUTORIAL_SECTIONS: readonly TutorialSection[] = [
         `웅크리면 본인 사격 +${CROUCH_ATTACK_BONUS}%, 피격 -${CROUCH_DEFENSE_PENALTY}%.`,
       ),
       createRule('rule', `${MIN_HIT_CHANCE}%–${MAX_HIT_CHANCE}%`, '최종 명중률은 항상 이 범위 안에서 정해진다.'),
+      createRule(
+        'rule',
+        'WATCH',
+        `자동 인터럽트. 사격 AP 이상 남기고 턴을 끝내면 자동 경계. 적이 시야·사거리에 들거나 쏘려 하면 우선권(남은 AP, 웅크리기 +${CROUCH_INTERRUPT_BONUS})에 따라 INTERRUPT! 선제 사격.`,
+      ),
       createRule('rule', 'SOAKED!', `건조도 0이면 다운. 적 ${SQUAD_SIZE}명이 전원 다운되면 승리.`),
     ],
   },
