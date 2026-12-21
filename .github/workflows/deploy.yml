@@ -40,6 +40,9 @@ jobs:
           npm run typecheck
           npm run lint
 
+      - name: 에셋 후처리 및 후보 인덱스 생성
+        run: npm run assets:process
+
       - name: 프로덕션 빌드
         env:
           VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}
