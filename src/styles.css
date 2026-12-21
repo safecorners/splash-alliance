@@ -311,9 +311,18 @@ button:focus-visible {
   grid-template-rows: auto 1fr auto;
 }
 
-.battle-log {
+.battle-header {
+  padding: 3px 12px;
+}
+
+.battle-header .command-button {
+  padding: 2px 12px;
+}
+
+.controls-hint {
   flex: 1;
-  color: var(--ink);
+  color: var(--ink-dim);
+  text-align: right;
 }
 
 .battle-stage {
@@ -333,56 +342,344 @@ button:focus-visible {
 
 .battle-hud {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
   gap: 10px;
 }
 
-.squad-summary {
+.hud-panel {
+  min-width: 0;
+  padding: 6px;
+  background: linear-gradient(#4c5961, var(--metal-dark));
+}
+
+.hud-roster {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 12px;
-  padding: 8px 12px;
+  gap: 6px;
 }
 
-.squad-title {
-  grid-column: 1 / -1;
-  color: var(--cyan);
-  font-size: 14px;
-}
-
-.squad-summary[data-team='rival'] .squad-title {
-  color: var(--crimson);
-}
-
-.squad-member {
+.ally-card {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px;
+  border-radius: 0;
+  text-align: left;
+  cursor: pointer;
 }
 
-.squad-dossier {
-  display: grid;
-  line-height: 1.3;
+.ally-card:hover:not(:disabled) {
+  background: #35414a;
 }
 
-.squad-member[data-active='true'] .callsign {
+.ally-card:disabled {
+  color: var(--ink-dim);
+  cursor: not-allowed;
+}
+
+.ally-card[aria-pressed='true'] {
+  border-color: var(--amber);
+}
+
+.ally-card[aria-pressed='true'] .callsign {
   color: var(--amber);
 }
 
-.squad-member[data-soaked='true'] {
-  opacity: 0.55;
+.ally-card .portrait-frame {
+  position: relative;
 }
 
-.battle-commands {
+.ally-card[data-soaked='true'] .portrait {
+  filter: grayscale(1) brightness(0.55);
+}
+
+.soaked-badge {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--crimson);
+  color: #2a0905;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.soaked-badge[hidden] {
+  display: none;
+}
+
+.ally-dossier {
   display: grid;
-  grid-template-columns: repeat(2, minmax(150px, auto));
-  gap: 6px;
-  padding: 8px;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
 }
 
-.battle-commands .command-button[aria-pressed='true']:not(:disabled) {
+.ally-dossier .callsign {
+  line-height: 1.1;
+}
+
+.meter {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.meter-track {
+  height: 9px;
+  border: 1px solid var(--metal-shadow);
+  background: var(--screen);
+}
+
+.meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--cyan);
+}
+
+.meter[data-kind='ap'] .meter-fill {
+  background: var(--amber);
+}
+
+.meter-value {
+  font-weight: 700;
+  text-align: right;
+}
+
+.hud-status {
+  display: grid;
+  align-content: space-between;
+  gap: 4px;
+  padding: 6px 10px;
+}
+
+.turn-banner {
+  color: var(--cyan);
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.hud-status[data-phase='rival'] .turn-banner {
+  color: var(--crimson);
+}
+
+.status-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.status-weapon {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.ap-gauge {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  padding: 2px;
+  background: var(--metal-shadow);
+}
+
+.ap-segment {
+  flex: 1;
+  height: 10px;
+  background: #35322a;
+}
+
+.ap-segment[data-filled='true'] {
+  background: var(--amber);
+}
+
+.hud-status[data-phase='rival'] .ap-segment[data-filled='true'] {
+  background: var(--crimson);
+}
+
+.ap-value {
+  font-weight: 700;
+}
+
+.log-ticker {
+  overflow: hidden;
+  min-height: 24px;
+  padding: 0 8px;
+  background: var(--screen);
+  color: #ffd27a;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-commands {
+  display: grid;
+  grid-template-columns: repeat(2, 164px);
+  gap: 6px;
+}
+
+.hud-command {
+  display: grid;
+  align-content: center;
+  padding: 2px 4px;
+  line-height: 1.25;
+}
+
+.command-hint {
+  color: var(--ink-dim);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.hud-command:disabled .command-hint {
+  color: inherit;
+}
+
+.hud-command[aria-pressed='true']:not(:disabled) {
   background: #6b4a10;
   color: #ffd27a;
+}
+
+.hud-command[aria-pressed='true']:not(:disabled) .command-hint {
+  color: inherit;
+}
+
+.result-overlay {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  overflow: auto;
+  place-items: center;
+  padding: 16px;
+  background: rgb(8 14 17 / 78%);
+}
+
+.result-panel {
+  display: grid;
+  gap: 20px;
+  width: min(720px, 100%);
+  padding: 0 0 20px;
+}
+
+.result-panel:focus {
+  outline: none;
+}
+
+.result-title {
+  padding: 12px 20px;
+  background: #14534f;
+  color: #8ff5ea;
+  font-size: 22px;
+  text-align: center;
+}
+
+.result-overlay[data-outcome='rival_victory'] .result-title {
+  background: var(--crimson-dark);
+  color: #ffb3a3;
+}
+
+.result-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px;
+  padding: 0 24px;
+}
+
+.result-mvp {
+  text-align: center;
+}
+
+.mvp-title {
+  margin: 8px 0 0;
+  color: var(--amber);
+  font-size: 18px;
+}
+
+.mvp-team {
+  color: var(--cyan);
+}
+
+.result-mvp[data-team='rival'] .mvp-team,
+.result-table tr[data-team='rival'] th {
+  color: var(--crimson);
+}
+
+.result-report {
+  display: grid;
+  align-content: space-between;
+  gap: 16px;
+}
+
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--screen);
+}
+
+.result-stat dt {
+  color: var(--ink-dim);
+}
+
+.result-stat dd {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.result-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.result-table th,
+.result-table td {
+  padding: 6px 8px;
+  text-align: right;
+}
+
+.result-table th:first-child {
+  text-align: left;
+}
+
+.result-table thead th {
+  color: var(--ink-dim);
+  font-weight: 400;
+}
+
+.result-table tbody tr {
+  border-top: 1px solid var(--metal);
+}
+
+.result-table tr[data-team='ally'] th {
+  color: var(--cyan);
+}
+
+.result-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+@media (max-width: 1150px) {
+  .battle-hud {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) auto;
+  }
+
+  .hud-commands {
+    grid-template-columns: repeat(2, 150px);
+  }
 }
 
 @media (min-resolution: 2dppx) and (min-width: 1000px) and (min-height: 760px) {

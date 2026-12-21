@@ -1,0 +1,423 @@
+import type { AssetManifest, MercId } from '../assets/manifest';
+import type { BattleController, BattleSnapshot } from './battleController';
+import type { Team } from './combat';
+import { createButton, createElement } from './domKit';
+import { createPortrait } from './hireScreen';
+import { getMercProfile } from './roster';
+import {
+  getActiveUnit,
+  getLivingUnits,
+  getUnit,
+  getUnitStats,
+  STANCE_AP_COST,
+  type BattleOutcome,
+  type BattleState,
+  type BattleUnit,
+  type UnitStats,
+} from './state';
+
+export type FinishedOutcome = Exclude<BattleOutcome, 'ongoing'>;
+
+export interface PortraitAssets {
+  manifest: AssetManifest;
+  baseUrl: string;
+}
+
+export interface BattleHudOptions {
+  assets: PortraitAssets;
+  battle: BattleState;
+  getController: () => BattleController;
+}
+
+export interface HudPanel {
+  element: HTMLElement;
+  update: (snapshot: BattleSnapshot) => void;
+}
+
+export interface CommandState {
+  label: string;
+  disabled: boolean;
+}
+
+export interface CommandStates {
+  move: CommandState;
+  shoot: CommandState;
+  stance: CommandState;
+  endTurn: CommandState;
+}
+
+export interface SquadSummary extends UnitStats {
+  team: Team;
+  accuracyPercent: number;
+  livingCount: number;
+  memberCount: number;
+}
+
+export interface MvpSummary extends UnitStats {
+  mercId: MercId;
+  team: Team;
+  callsign: string;
+}
+
+export interface MatchSummary {
+  turns: number;
+  ally: SquadSummary;
+  rival: SquadSummary;
+  mvp: MvpSummary;
+}
+
+export interface ResultOverlayOptions {
+  assets: PortraitAssets;
+  state: BattleState;
+  onRematch: () => void;
+  onHireNewSquad: () => void;
+}
+
+interface Meter {
+  element: HTMLElement;
+  update: (value: number) => void;
+}
+
+interface CommandButton {
+  element: HTMLButtonElement;
+  update: (command: CommandState) => void;
+}
+
+const HUD_PORTRAIT_SIZE = 64;
+const MVP_PORTRAIT_SIZE = 128;
+const TEAM_LABELS: Readonly<Record<Team, string>> = { ally: 'YOUR SQUAD', rival: 'RIVAL SQUAD' };
+const RESULT_TITLES: Readonly<Record<FinishedOutcome, string>> = {
+  ally_victory: 'MISSION COMPLETE! (RIVAL SQUAD SOAKED)',
+  rival_victory: 'SQUAD SOAKED! (MISSION FAILED)',
+};
+
+export function isCommandLocked({ state, busy }: BattleSnapshot): boolean {
+  return busy || state.phase !== 'player' || state.outcome !== 'ongoing';
+}
+
+function getCommandUnit(state: BattleState): Readonly<BattleUnit> {
+  const active = getActiveUnit(state);
+  return active.team === 'ally' ? active : (getLivingUnits(state, 'ally')[0] ?? active);
+}
+
+export function describeCommands(snapshot: BattleSnapshot): CommandStates {
+  const locked = isCommandLocked(snapshot);
+  const unit = getCommandUnit(snapshot.state);
+  const { shootAp } = getMercProfile(unit.id);
+  const stanceLabel = unit.stance === 'crouch' ? 'STAND' : 'CROUCH';
+  return {
+    move: { label: '[ MOVE ]', disabled: locked },
+    shoot: { label: `[ SHOOT (${shootAp} AP) ]`, disabled: locked || unit.ap < shootAp },
+    stance: { label: `[ ${stanceLabel} (${STANCE_AP_COST} AP) ]`, disabled: locked || unit.ap < STANCE_AP_COST },
+    endTurn: { label: '[ END TURN ]', disabled: locked },
+  };
+}
+
+export function describeTurnBanner({ phase, turn }: Pick<BattleState, 'phase' | 'turn'>): string {
+  return `${phase === 'player' ? 'PLAYER' : 'RIVAL'} TURN ${turn}`;
+}
+
+export function calculateAccuracy({ hits, shotsFired }: Pick<UnitStats, 'hits' | 'shotsFired'>): number {
+  return shotsFired === 0 ? 0 : Math.round((hits / shotsFired) * 100);
+}
+
+function summarizeSquad(state: BattleState, team: Team): SquadSummary {
+  const members = state.units.filter((unit) => unit.team === team);
+  const totals = members
+    .map((unit) => getUnitStats(state, unit.id))
+    .reduce<UnitStats>(
+      (sum, stats) => ({
+        shotsFired: sum.shotsFired + stats.shotsFired,
+        hits: sum.hits + stats.hits,
+        damageDealt: sum.damageDealt + stats.damageDealt,
+      }),
+      { shotsFired: 0, hits: 0, damageDealt: 0 },
+    );
+  return {
+    ...totals,
+    team,
+    accuracyPercent: calculateAccuracy(totals),
+    livingCount: getLivingUnits(state, team).length,
+    memberCount: members.length,
+  };
+}
+
+function compareMvpCandidates(first: MvpSummary, second: MvpSummary): number {
+  return (
+    second.damageDealt - first.damageDealt ||
+    second.hits - first.hits ||
+    first.callsign.localeCompare(second.callsign)
+  );
+}
+
+export function findMvp(state: BattleState): MvpSummary {
+  return state.units
+    .map((unit) => ({
+      ...getUnitStats(state, unit.id),
+      mercId: unit.id,
+      team: unit.team,
+      callsign: getMercProfile(unit.id).callsign,
+    }))
+    .reduce((leader, candidate) => (compareMvpCandidates(candidate, leader) < 0 ? candidate : leader));
+}
+
+export function summarizeMatch(state: BattleState): MatchSummary {
+  return {
+    turns: state.turn,
+    ally: summarizeSquad(state, 'ally'),
+    rival: summarizeSquad(state, 'rival'),
+    mvp: findMvp(state),
+  };
+}
+
+export function getResultTitle(outcome: FinishedOutcome): string {
+  return RESULT_TITLES[outcome];
+}
+
+function createFramedPortrait(assets: PortraitAssets, mercId: MercId, size: number): HTMLElement {
+  return createElement('span', { className: 'portrait-frame' }, [
+    createPortrait(assets.manifest, assets.baseUrl, getMercProfile(mercId), size),
+  ]);
+}
+
+function createMeter(kind: 'dry' | 'ap', maximum: number): Meter {
+  const fill = createElement('span', { className: 'meter-fill' });
+  const value = createElement('span', { className: 'meter-value' });
+  const element = createElement('span', { className: 'meter' }, [
+    createElement('span', { className: 'meter-label', text: kind.toUpperCase() }),
+    createElement('span', { className: 'meter-track' }, [fill]),
+    value,
+  ]);
+  element.dataset.kind = kind;
+  return {
+    element,
+    update: (current) => {
+      fill.style.width = `${(current / maximum) * 100}%`;
+      value.textContent = String(current);
+    },
+  };
+}
+
+function createAllyCard(options: BattleHudOptions, mercId: MercId): HudPanel {
+  const { callsign, maxAp, maxDryness } = getMercProfile(mercId);
+  const portrait = createFramedPortrait(options.assets, mercId, HUD_PORTRAIT_SIZE);
+  const badge = createElement('span', { className: 'soaked-badge', text: 'SOAKED' });
+  const dryness = createMeter('dry', maxDryness);
+  const ap = createMeter('ap', maxAp);
+  const element = createButton('ally-card bevel', '', () => options.getController().selectAlly(mercId));
+  portrait.append(badge);
+  element.dataset.mercId = mercId;
+  element.append(
+    portrait,
+    createElement('span', { className: 'ally-dossier' }, [
+      createElement('span', { className: 'callsign', text: callsign }),
+      dryness.element,
+      ap.element,
+    ]),
+  );
+  return {
+    element,
+    update: (snapshot) => {
+      const unit = getUnit(snapshot.state, mercId);
+      if (!unit) {
+        return;
+      }
+      const active = snapshot.state.activeUnitId === mercId && !unit.soaked;
+      element.dataset.soaked = String(unit.soaked);
+      element.disabled = unit.soaked || isCommandLocked(snapshot);
+      element.setAttribute('aria-pressed', String(active));
+      element.title = unit.soaked ? `${callsign}: 전투 불능` : `${callsign} 선택 (Tab: 아군 전환)`;
+      badge.hidden = !unit.soaked;
+      dryness.update(unit.dryness);
+      ap.update(unit.soaked ? 0 : unit.ap);
+    },
+  };
+}
+
+function createRosterPanel(options: BattleHudOptions): HudPanel {
+  const cards = options.battle.units
+    .filter((unit) => unit.team === 'ally')
+    .map((unit) => createAllyCard(options, unit.id));
+  const element = createElement(
+    'section',
+    { className: 'hud-panel hud-roster bevel' },
+    cards.map((card) => card.element),
+  );
+  element.setAttribute('aria-label', '아군 스쿼드');
+  return { element, update: (snapshot) => cards.forEach((card) => card.update(snapshot)) };
+}
+
+function createApSegments(ap: number, maxAp: number): HTMLElement[] {
+  return Array.from({ length: maxAp }, (_, index) => {
+    const segment = createElement('span', { className: 'ap-segment' });
+    segment.dataset.filled = String(index < ap);
+    return segment;
+  });
+}
+
+function createStatusPanel(): HudPanel {
+  const banner = createElement('h2', { className: 'turn-banner' });
+  const weapon = createElement('span', { className: 'status-weapon' });
+  const role = createElement('span', { className: 'merc-role' });
+  const gauge = createElement('span', { className: 'ap-gauge' });
+  const apValue = createElement('span', { className: 'ap-value' });
+  const ticker = createElement('p', { className: 'log-ticker' });
+  gauge.setAttribute('aria-hidden', 'true');
+  ticker.setAttribute('role', 'status');
+  const element = createElement('section', { className: 'hud-panel hud-status bevel' }, [
+    banner,
+    createElement('p', { className: 'status-line' }, [weapon, role]),
+    createElement('p', { className: 'status-line' }, [gauge, apValue]),
+    ticker,
+  ]);
+  element.setAttribute('aria-label', '활성 용병 상태');
+  return {
+    element,
+    update: ({ state }) => {
+      const active = getActiveUnit(state);
+      const profile = getMercProfile(active.id);
+      const message = state.log.at(-1)?.message ?? '';
+      element.dataset.phase = state.phase;
+      banner.textContent = describeTurnBanner(state);
+      weapon.textContent = profile.weaponName;
+      role.textContent = `${profile.callsign} · ${profile.role}`;
+      gauge.replaceChildren(...createApSegments(active.ap, profile.maxAp));
+      apValue.textContent = `AP ${active.ap} / ${profile.maxAp}`;
+      if (ticker.textContent !== message) {
+        ticker.textContent = message;
+        ticker.title = message;
+      }
+    },
+  };
+}
+
+function createCommandButton(hint: string, tooltip: string, onClick: () => void): CommandButton {
+  const label = createElement('span', { className: 'command-label' });
+  const element = createButton('command-button hud-command', '', onClick);
+  element.title = tooltip;
+  element.append(label, createElement('span', { className: 'command-hint', text: hint }));
+  return {
+    element,
+    update: (command) => {
+      label.textContent = command.label;
+      element.disabled = command.disabled;
+    },
+  };
+}
+
+function createCommandPanel(getController: () => BattleController): HudPanel {
+  const move = createCommandButton('Esc', '이동 모드 (Esc)', () => getController().setMode('move'));
+  const shoot = createCommandButton('라이벌 클릭', '사격 모드: 라이벌을 클릭해 사격', () =>
+    getController().setMode('shoot'),
+  );
+  const stance = createCommandButton('C', '자세 전환 (C)', () => getController().toggleStance());
+  const endTurn = createCommandButton('Space', '턴 종료 (Space)', () => getController().endPlayerTurn());
+  const element = createElement(
+    'section',
+    { className: 'hud-panel hud-commands bevel' },
+    [move, shoot, stance, endTurn].map((button) => button.element),
+  );
+  element.setAttribute('aria-label', '전술 명령');
+  return {
+    element,
+    update: (snapshot) => {
+      const commands = describeCommands(snapshot);
+      move.update(commands.move);
+      shoot.update(commands.shoot);
+      stance.update(commands.stance);
+      endTurn.update(commands.endTurn);
+      move.element.setAttribute('aria-pressed', String(snapshot.mode === 'move'));
+      shoot.element.setAttribute('aria-pressed', String(snapshot.mode === 'shoot'));
+    },
+  };
+}
+
+export function createBattleHud(options: BattleHudOptions): HudPanel {
+  const panels = [createRosterPanel(options), createStatusPanel(), createCommandPanel(options.getController)];
+  const element = createElement(
+    'footer',
+    { className: 'battle-hud' },
+    panels.map((panel) => panel.element),
+  );
+  element.addEventListener('mousedown', (event) => event.preventDefault());
+  return { element, update: (snapshot) => panels.forEach((panel) => panel.update(snapshot)) };
+}
+
+function createResultStat(label: string, value: string): HTMLElement {
+  return createElement('div', { className: 'result-stat' }, [
+    createElement('dt', { text: label }),
+    createElement('dd', { text: value }),
+  ]);
+}
+
+function createSquadRow(squad: SquadSummary): HTMLTableRowElement {
+  const heading = createElement('th', { text: TEAM_LABELS[squad.team] });
+  heading.scope = 'row';
+  const row = createElement('tr', {}, [
+    heading,
+    ...[
+      `${squad.hits} / ${squad.shotsFired}`,
+      `${squad.accuracyPercent}%`,
+      String(squad.damageDealt),
+      `${squad.livingCount} / ${squad.memberCount}`,
+    ].map((text) => createElement('td', { text })),
+  ]);
+  row.dataset.team = squad.team;
+  return row;
+}
+
+function createSquadTable(summary: MatchSummary): HTMLElement {
+  const headings = ['SQUAD', 'HITS', 'ACC', 'DAMAGE', 'STANDING'].map((text) => {
+    const heading = createElement('th', { text });
+    heading.scope = 'col';
+    return heading;
+  });
+  return createElement('table', { className: 'result-table' }, [
+    createElement('thead', {}, [createElement('tr', {}, headings)]),
+    createElement('tbody', {}, [createSquadRow(summary.ally), createSquadRow(summary.rival)]),
+  ]);
+}
+
+function createMvpPanel(assets: PortraitAssets, mvp: MvpSummary): HTMLElement {
+  const element = createElement('section', { className: 'result-mvp' }, [
+    createFramedPortrait(assets, mvp.mercId, MVP_PORTRAIT_SIZE),
+    createElement('h3', { className: 'mvp-title', text: `MVP ${mvp.callsign}` }),
+    createElement('p', { className: 'mvp-team', text: TEAM_LABELS[mvp.team] }),
+  ]);
+  element.dataset.team = mvp.team;
+  return element;
+}
+
+export function createResultOverlay(options: ResultOverlayOptions): HTMLElement {
+  const { assets, state } = options;
+  if (state.outcome === 'ongoing') {
+    throw new Error('Mission result requires a finished battle.');
+  }
+  const summary = summarizeMatch(state);
+  const title = getResultTitle(state.outcome);
+  const panel = createElement('section', { className: 'result-panel bevel' }, [
+    createElement('h2', { className: 'result-title', text: title }),
+    createElement('div', { className: 'result-body' }, [
+      createMvpPanel(assets, summary.mvp),
+      createElement('div', { className: 'result-report' }, [
+        createElement('dl', { className: 'result-stats' }, [
+          createResultStat('TURNS', String(summary.turns)),
+          createResultStat('ACCURACY', `${summary.ally.accuracyPercent}%`),
+          createResultStat('MVP DAMAGE', String(summary.mvp.damageDealt)),
+        ]),
+        createSquadTable(summary),
+      ]),
+    ]),
+    createElement('div', { className: 'result-actions' }, [
+      createButton('command-button command-primary', '[ REMATCH ]', options.onRematch),
+      createButton('command-button', '[ HIRE NEW SQUAD ]', options.onHireNewSquad),
+    ]),
+  ]);
+  panel.tabIndex = -1;
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-label', title);
+  const overlay = createElement('div', { className: 'result-overlay' }, [panel]);
+  overlay.dataset.outcome = state.outcome;
+  return overlay;
+}

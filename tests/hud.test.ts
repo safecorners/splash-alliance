@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import type { MercId } from '../src/assets/manifest';
+import {
+  calculateAccuracy,
+  describeCommands,
+  describeTurnBanner,
+  findMvp,
+  getResultTitle,
+  isCommandLocked,
+  summarizeMatch,
+} from '../src/game/hud';
+import { buildSquadDraft } from '../src/game/roster';
+import { createBattleState, endTurn, type BattleState, type BattleUnit, type UnitStats } from '../src/game/state';
+
+function createBattle(): BattleState {
+  return createBattleState(buildSquadDraft(['merc_rex', 'merc_vix']));
+}
+
+function withStats(state: BattleState, stats: Partial<Record<MercId, UnitStats>>): BattleState {
+  return { ...state, stats: { ...state.stats, ...stats } };
+}
+
+function patchUnit(state: BattleState, unitId: MercId, patch: Partial<BattleUnit>): BattleState {
+  return { ...state, units: state.units.map((unit) => (unit.id === unitId ? { ...unit, ...patch } : unit)) };
+}
+
+function describeIdle(state: BattleState) {
+  return describeCommands({ state, mode: 'move', busy: false });
+}
+
+describe('매치 통계', () => {
+  it('명중률을 반올림하고 사격이 없으면 0%로 계산한다', () => {
+    expect(calculateAccuracy({ hits: 0, shotsFired: 0 })).toBe(0);
+    expect(calculateAccuracy({ hits: 2, shotsFired: 3 })).toBe(67);
+  });
+
+  it('스쿼드별 사격·명중·피해·생존 인원을 합산한다', () => {
+    const battle = patchUnit(createBattle(), 'merc_kai', { soaked: true, dryness: 0 });
+    const summary = summarizeMatch({
+      ...withStats(battle, {
+        merc_rex: { shotsFired: 3, hits: 2, damageDealt: 76 },
+        merc_vix: { shotsFired: 1, hits: 1, damageDealt: 46 },
+        merc_bruno: { shotsFired: 4, hits: 1, damageDealt: 48 },
+      }),
+      turn: 5,
+    });
+    expect(summary.turns).toBe(5);
+    expect(summary.ally).toEqual({
+      team: 'ally',
+      shotsFired: 4,
+      hits: 3,
+      damageDealt: 122,
+      accuracyPercent: 75,
+      livingCount: 2,
+      memberCount: 2,
+    });
+    expect(summary.rival).toMatchObject({ accuracyPercent: 25, damageDealt: 48, livingCount: 1 });
+    expect(summary.mvp).toMatchObject({ mercId: 'merc_rex', callsign: 'REX', team: 'ally', damageDealt: 76 });
+  });
+
+  it('MVP 동점은 명중 수, 이어서 콜사인 순으로 가린다', () => {
+    const tiedDamage = withStats(createBattle(), {
+      merc_rex: { shotsFired: 2, hits: 1, damageDealt: 60 },
+      merc_kai: { shotsFired: 2, hits: 2, damageDealt: 60 },
+    });
+    expect(findMvp(tiedDamage).mercId).toBe('merc_kai');
+    const fullyTied = withStats(createBattle(), {
+      merc_rex: { shotsFired: 2, hits: 2, damageDealt: 60 },
+      merc_kai: { shotsFired: 2, hits: 2, damageDealt: 60 },
+    });
+    expect(findMvp(fullyTied).mercId).toBe('merc_kai');
+  });
+
+  it('승패에 맞는 임무 결과 제목을 반환한다', () => {
+    expect(getResultTitle('ally_victory')).toBe('MISSION COMPLETE! (RIVAL SQUAD SOAKED)');
+    expect(getResultTitle('rival_victory')).toBe('SQUAD SOAKED! (MISSION FAILED)');
+  });
+});
+
+describe('전술 명령 상태', () => {
+  it('활성 용병의 사격 AP와 자세를 버튼에 반영한다', () => {
+    const commands = describeIdle(createBattle());
+    expect(commands.shoot).toEqual({ label: '[ SHOOT (4 AP) ]', disabled: false });
+    expect(commands.stance).toEqual({ label: '[ CROUCH (2 AP) ]', disabled: false });
+    const vixCrouched = patchUnit({ ...createBattle(), activeUnitId: 'merc_vix' }, 'merc_vix', { stance: 'crouch' });
+    expect(describeIdle(vixCrouched).shoot.label).toBe('[ SHOOT (5 AP) ]');
+    expect(describeIdle(vixCrouched).stance.label).toBe('[ STAND (2 AP) ]');
+  });
+
+  it('AP가 부족한 행동만 비활성화한다', () => {
+    const threeAp = describeIdle(patchUnit(createBattle(), 'merc_rex', { ap: 3 }));
+    expect(threeAp.shoot.disabled).toBe(true);
+    expect(threeAp.stance.disabled).toBe(false);
+    const oneAp = describeIdle(patchUnit(createBattle(), 'merc_rex', { ap: 1 }));
+    expect(oneAp.stance.disabled).toBe(true);
+    expect(oneAp.move.disabled).toBe(false);
+    expect(oneAp.endTurn.disabled).toBe(false);
+  });
+
+  it('연출 중, 라이벌 턴, 전투 종료 시 모든 명령을 잠근다', () => {
+    const battle = createBattle();
+    const rivalTurn = endTurn(battle).state;
+    const snapshots = [
+      { state: battle, mode: 'move' as const, busy: true },
+      { state: rivalTurn, mode: 'move' as const, busy: false },
+      { state: { ...battle, outcome: 'ally_victory' as const }, mode: 'move' as const, busy: false },
+    ];
+    for (const snapshot of snapshots) {
+      expect(isCommandLocked(snapshot)).toBe(true);
+      expect(Object.values(describeCommands(snapshot)).every((command) => command.disabled)).toBe(true);
+    }
+    expect(describeIdle(rivalTurn).shoot.label).toBe('[ SHOOT (4 AP) ]');
+  });
+
+  it('턴 배너에 진영과 턴 번호를 표시한다', () => {
+    const battle = createBattle();
+    expect(describeTurnBanner(battle)).toBe('PLAYER TURN 1');
+    expect(describeTurnBanner(endTurn(battle).state)).toBe('RIVAL TURN 1');
+  });
+});

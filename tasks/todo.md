@@ -306,14 +306,14 @@
 **설명:** 고용한 아군 2명의 클릭 전환 초상화 슬롯(`Tab` 단축키 포함), 활성 용병 AP 게이지·무기명·전술 로그 티커·행동 버튼(`[ MOVE ]`/`[ SHOOT ]`/`[ CROUCH/STAND ]`/`[ END TURN ]`)을 갖춘 90년대 JA 하단 HUD(`src/game/hud.ts`)와, 임무 결과 오버레이(`[ REMATCH ]`/`[ HIRE NEW SQUAD ]`), 그리고 `dist/` 프로덕션 격리를 검증하는 `tests/buildIsolation.test.ts`를 구현한다.
 
 **수락 기준:**
-- [ ] 하단 JA HUD가 아군 2명 초상화·건조도/AP 바·활성 하이라이트·전술 버튼과 단축키(`Tab`/`C`/`Space`/`Esc`)를 정상 지원한다.
-- [ ] 2vs2 승리/패배 시 임무 결과 오버레이에 매치 통계가 표시되고 `[ REMATCH ]`(동일 편성 재경기) 및 `[ HIRE NEW SQUAD ]`(고용 화면 복귀)가 정상 동작한다.
-- [ ] `npm run build` 성공 후 `tests/buildIsolation.test.ts`가 `dist/`에 `index.html`과 `assets/active/`만 존재하고 `viewer.html`·`assets/candidates/`가 없음을 확인한다.
+- [x] 하단 JA HUD가 아군 2명 초상화·건조도/AP 바·활성 하이라이트·전술 버튼과 단축키(`Tab`/`C`/`Space`/`Esc`)를 정상 지원한다.
+- [x] 2vs2 승리/패배 시 임무 결과 오버레이에 매치 통계가 표시되고 `[ REMATCH ]`(동일 편성 재경기) 및 `[ HIRE NEW SQUAD ]`(고용 화면 복귀)가 정상 동작한다.
+- [x] `npm run build` 성공 후 `tests/buildIsolation.test.ts`가 `dist/`에 `index.html`과 `assets/active/`만 존재하고 `viewer.html`·`assets/candidates/`가 없음을 확인한다.
 
 **검증:**
-- [ ] 테스트 통과: `npm test`
-- [ ] 빌드 성공: `npm run typecheck && npm run lint && npm run build`
-- [ ] 수동 확인: `npm run preview`로 프로덕션 빌드에서 고용 → 2vs2 완주 → 재경기 → 새 스쿼드 고용을 테스트하고 `/viewer.html`이 노출되지 않음을 확인.
+- [x] 테스트 통과: `npm test`
+- [x] 빌드 성공: `npm run typecheck && npm run lint && npm run build`
+- [x] 수동 확인: `npm run preview`로 프로덕션 빌드에서 고용 → 2vs2 완주 → 재경기 → 새 스쿼드 고용을 테스트하고 `/viewer.html`이 노출되지 않음을 확인.
 
 **의존성:** 태스크 10
 
@@ -321,15 +321,16 @@
 - `src/game/hud.ts`
 - `src/main.ts`
 - `src/styles.css`
+- `tests/hud.test.ts`
 - `tests/buildIsolation.test.ts`
 
-**예상 규모:** Medium (4개 파일)
+**예상 규모:** Medium (5개 파일)
 
 ---
 
 ## 체크포인트 4: 최종 완료 (V1 출시 게이트)
-- [ ] `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` 모두 오류·경고 없이 통과
-- [ ] 모든 코드·테스트·스크립트 파일에 주석 0건 확인
-- [ ] `dist/`에서 `viewer.html` 및 `assets/candidates/` 완전 제외 확인
+- [x] `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` 모두 오류·경고 없이 통과
+- [x] 모든 코드·테스트·스크립트 파일에 주석 0건 확인
+- [x] `dist/`에서 `viewer.html` 및 `assets/candidates/` 완전 제외 확인
 - [ ] 실제 `2 × nb3 + 2 × gpt-image` 용병 및 타일·프롭 원본을 `assets/raw/`에 투입 → `npm run assets:process` → `/viewer.html` 검수 → `assets/selection.json` 확정
 - [ ] 브라우저에서 2vs2 플레이 가능 웹 데모 종단 플레이테스트 완료

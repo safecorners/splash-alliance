@@ -79,11 +79,11 @@
 
 ### Phase 4: 아이소메트릭 전투, 라이벌 AI, 90년대 JA HUD 및 프로덕션 격리
 - [x] 태스크 10: Y-정렬 아이소메트릭 전투 렌더러, 물줄기/물보라 FX 및 2인 라이벌 AI 구현
-- [ ] 태스크 11: 90년대 JA 2인 초상화 하단 HUD, 임무 결과 화면 및 프로덕션 빌드 격리 검증
+- [x] 태스크 11: 90년대 JA 2인 초상화 하단 HUD, 임무 결과 화면 및 프로덕션 빌드 격리 검증
 
 ### 체크포인트 4: 최종 완료 (V1 출시 게이트)
-- [ ] `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` 전체 통과
-- [ ] `dist/`에 플레이 가능 데모와 `assets/active/`만 포함(`viewer.html`·`assets/candidates/` 제외)
+- [x] `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` 전체 통과
+- [x] `dist/`에 플레이 가능 데모와 `assets/active/`만 포함(`viewer.html`·`assets/candidates/` 제외)
 - [ ] 브라우저에서 2vs2 전체 매치 플레이 완주 및 콘솔 오류 0건 확인
 
 ## 병렬화 기회
